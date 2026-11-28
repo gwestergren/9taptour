@@ -996,6 +996,8 @@ body.tv-mode { background: #0b1f26; }
 .tv-head span { font-size: 2.2vh; color: #b9c7c4; }
 .tv-head > div { flex: 1; }
 .tv-clock { font: 700 4vh var(--font-num) !important; color: var(--maple) !important; }
+.tv-head { position: relative; }
+.tv-sync { position: absolute; right: 3vw; bottom: .3vh; font-size: 1.3vh; color: #fff; opacity: .5; }
 .tv-fs { margin-left: 1vw; padding: 1vh 1.4vw; font: 600 1.8vh var(--font-body); background: transparent; color: #b9c7c4; border: 1px solid #3a5961; border-radius: 6px; cursor: pointer; }
 .tv-scroll { flex: 1; overflow: hidden; padding: 0 3vw 4vh; }
 .tv-board { width: 100%; border-collapse: collapse; font-size: 2.8vh; }
@@ -1541,10 +1543,10 @@ const SHEET = {
   finalize(e, r) { if (SHEET.ready() && !CK.list(e).some(x => x.sample)) SHEET.send({ action: "finalize", id: "fin" + e.date, date: e.date, result: { where: r.where, city: r.city, name: r.name, total: r.total, won: r.won, entries: r.entries, paid: r.paid, lowCash: r.lowCash, rows: r.rows } }); },
   reopen(e) { if (SHEET.ready()) SHEET.send({ action: "reopen", id: "fin" + e.date, date: e.date }); },
   // On tournament day, read the day's check-ins and scores every 15 seconds so every phone, the Desk and the TV agree.
-  pullDay(e) {
-    if (!SHEET.ready() || !e) return Promise.resolve();
+  pullDay(e, force) {
+    if (!(force || SHEET.ready()) || !e) return Promise.resolve();
     return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
-      if (!j || !j.ok) return; const q = SHEET.get(SHEET.QUEUE, []), changed = [];
+      if (!j || !j.ok) return; SHEET.dayAt = Date.now(); const q = SHEET.get(SHEET.QUEUE, []), changed = [];
       if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), v = JSON.stringify((j.data["Check-ins"] || []).map(SHEET.ckIn));
         if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); } }
       const by = {}; (j.data.Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1); (by[sq] = by[sq] || { scores: {}, savedOn: e.date }).scores[x["Entry id"] || ("ck-" + x["Member #"])] = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null ? null : +g).filter((g, i, a) => g != null || a.slice(i).some(y => y != null));
@@ -1562,9 +1564,9 @@ const SHEET = {
     }).catch(() => {});
   },
   // Desk, check-in, scores, standings and TV keep the next (and last) tournament's check-ins and scores in step.
-  startDay() { if (SHEET._day) return; const tick = () => { if (!SHEET.ready() || document.hidden) return; const v = (location.hash || "#home").slice(1).split("/")[0];
+  startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!(v === "tv" || SHEET.ready()) || document.hidden) return;
       if (!["desk", "checkin", "scores", "standings", "live", "tv", "bowlers", "data"].includes(v)) return;
-      [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(SHEET.pullDay); };
+      [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x, v === "tv")); };
     SHEET._day = setInterval(tick, 15000); window.addEventListener("hashchange", tick); tick(); },
   // Setup panel: connect this device to the sheet with the staff key (until staff sign-in carries it for us).
   drawBox() {
@@ -1895,7 +1897,7 @@ const VIEWS = {
   },
 
   tv() {
-    return `<div class="tv" id="tv"><header class="tv-head"><img src="img/tour-logo.png" alt=""><div><b id="tv-title">9-Tap Tour · Live standings</b><span id="tv-where"></span></div><span class="tv-clock" id="tv-clock"></span><button type="button" class="tv-fs" id="tv-fs">Full screen</button></header><div class="tv-top" id="tv-top"></div><div class="tv-scroll" id="tv-scroll"><div id="tv-body"></div></div></div>`;
+    return `<div class="tv" id="tv"><header class="tv-head"><img src="img/tour-logo.png" alt=""><div><b id="tv-title">9-Tap Tour · Live standings</b><span id="tv-where"></span></div><span class="tv-clock" id="tv-clock"></span><span class="tv-sync" id="tv-sync"></span><button type="button" class="tv-fs" id="tv-fs">Full screen</button></header><div class="tv-top" id="tv-top"></div><div class="tv-scroll" id="tv-scroll"><div id="tv-body"></div></div></div>`;
   },
 
   pin() {
@@ -4290,6 +4292,7 @@ function wireTV() {
     $("#tv-clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     // Same rule as Standings: the public sees live standings only on tournament day (or in Demo mode). A staff device
     // (signed in, or PIN) always sees the current tournament's board, just like staff Standings, so "Show on a TV" works any day.
+    $("#tv-sync").textContent = SHEET.dayAt ? "Scores from the sheet at " + new Date(SHEET.dayAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "Not reading the sheet yet";
     const st0 = FIN.state(e), preview = st0 === "off" && STAFF.ok(), st = preview ? (FIN.get(e.date) ? "final" : "live") : st0;
     if (st !== "live") {
       const c = st === "final" ? FIN.get(e.date) : HIST.latest(), nx = nextEvent;
