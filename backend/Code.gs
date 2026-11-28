@@ -227,17 +227,21 @@ const ACTIONS = {
   // Finalize day: the day's standings become Results rows, and the winner goes on the Tournaments row.
   finalize(b) {
     const r = b.result || {};
-    replaceWhere('Results', x => x['Date'] === b.date, (r.rows || []).map(x => ({
-      'Date': b.date, 'Place': String(x[0]), 'Bowler': x[1], 'Handicap': x[2], 'Bonus pins': x[3], 'Total': x[4], 'Prize': x[5], 'Source': 'Website (Finalize day)'
+    // Rows from the Tour's payout sheet (or any other real source) are never replaced by a website Finalize.
+    const keep = readTab('Results').some(x => isoV(x['Date']) === b.date && x['Source'] !== 'Website (Finalize day)');
+    if (!keep) replaceWhere('Results', x => x['Date'] === b.date, (r.rows || []).map(x => ({
+      'Date': b.date, 'Place': String(x[0]), 'Bowler': x[1], 'Handicap': x[2], 'Bonus pins': x[3], 'Total': x[4], 'Prize': x[5] == null ? '' : x[5], 'Source': 'Website (Finalize day)'
     })));
     // The winner is Results' 1st place row; the center is on Schedule. Tournaments keeps the day's totals.
-    upsert('Tournaments', 'Date', b.date, { 'Date': b.date, 'Entries': r.entries, 'Total paid': r.paid, 'Cut (last cash)': r.lowCash, 'Source': 'Website (Finalize day)' });
+    // Prizes, total paid out and the cut come from the payout sheet, so Finalize writes only the entries (Greg: real data only).
+    if (!keep) upsert('Tournaments', 'Date', b.date, { 'Date': b.date, 'Entries': r.entries, 'Source': 'Website (Finalize day)' });
     return {};
   },
   // Staff undo a Finalize.
   reopen(b) {
     deleteWhere('Results', x => x['Date'] === b.date && x['Source'] === 'Website (Finalize day)');
-    upsert('Tournaments', 'Date', b.date, { 'Entries': '', 'Total paid': '', 'Cut (last cash)': '' });
+    const t = readTab('Tournaments').find(x => isoV(x['Date']) === b.date); // only undo what Finalize wrote; payout-sheet totals stay
+    if (t && t['Source'] === 'Website (Finalize day)') upsert('Tournaments', 'Date', b.date, { 'Entries': '', 'Source': '' });
     return {};
   },
   // Lets the site check a staff key before it shows staff pages.
