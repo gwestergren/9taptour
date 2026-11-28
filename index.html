@@ -1534,9 +1534,19 @@ const SHEET = {
       const rows = l.filter(r => was.get(r.member + ":" + r.squad) !== JSON.stringify(out(r))).map(out);
       const removed = (old || []).filter(o => !l.some(r => r.member === o.member && r.squad === o.squad)).map(o => ({ "Member #": o.member, "Squad": o.squad + 1 }));
       if (rows.length || removed.length) SHEET.send({ action: "saveCheckins", date: e.date, rows, removed }); return; }
-    l.filter(r => r.via === "phone" && !r._sent).forEach(r => { r._sent = 1;
-      fetch(SHEET.URL, { method: "POST", body: JSON.stringify({ action: "checkin", row: Object.assign({ "Date": e.date }, SHEET.ckOut(r, e)) }) }).catch(() => {}); });
+    // A bowler's phone keeps its check-in in a small outbox until the sheet says it's saved, and tries again every 15 seconds.
+    const ob = SHEET.get(SHEET.PHONE, []).filter(x => x.date >= TODAY_ISO);
+    l.filter(r => r.via === "phone").forEach(r => { const row = Object.assign({ "Date": e.date }, SHEET.ckOut(r, e)), k = e.date + ":" + r.member + ":" + r.squad, i = ob.findIndex(x => x.k === k);
+      if (i >= 0 && JSON.stringify(ob[i].row) === JSON.stringify(row)) return; if (i >= 0) ob.splice(i, 1); ob.push({ k, date: e.date, row }); });
+    SHEET.set(SHEET.PHONE, ob); SHEET.sendPhone();
   },
+  PHONE: "9tap-phone-checkins",
+  sendPhone() { if (SHEET._ph) return SHEET._ph; const next = SHEET.get(SHEET.PHONE, [])[0]; if (!next) return Promise.resolve();
+    SHEET._ph = fetch(SHEET.URL, { method: "POST", body: JSON.stringify({ action: "checkin", row: next.row }) }).then(r => r.json()).then(j => {
+      if (!j || !j.ok) throw new Error((j && j.error) || "Not saved");
+      SHEET.set(SHEET.PHONE, SHEET.get(SHEET.PHONE, []).filter(x => !(x.k === next.k && JSON.stringify(x.row) === JSON.stringify(next.row))));
+      SHEET._ph = null; return SHEET.sendPhone(); }).catch(() => { SHEET._ph = null; });
+    return SHEET._ph; },
   saveScores(e, sq, v) {
     if (!SHEET.ready()) return;
     const ros = SC.roster(e, sq), rows = Object.entries(v.scores || {}).map(([id, g]) => { const b = ros.find(x => x.id === id); if (!b) return null;
@@ -1550,10 +1560,14 @@ const SHEET = {
     if (!(force || SHEET.ready()) || !e) return Promise.resolve();
     return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.ok) return; SHEET.dayAt = Date.now(); const q = SHEET.get(SHEET.QUEUE, []), changed = [];
-      if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), v = JSON.stringify((j.data["Check-ins"] || []).map(SHEET.ckIn));
+      if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), got = (j.data["Check-ins"] || []).map(SHEET.ckIn);
+        SHEET.get(SHEET.PHONE, []).filter(x => x.date === e.date).forEach(x => { const r = SHEET.ckIn(x.row); if (!got.some(g => g.member === r.member && g.squad === r.squad)) got.push(r); });
+        const v = JSON.stringify(got);
         if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); }
         // A staff device fills in the sheet's handicaps when they're missing or out of date (older rows, a new formula on Setup -> Tour, a new average).
-        if (SHEET.key()) { const fix = (j.data["Check-ins"] || []).map(x => [x, SHEET.ckOut(SHEET.ckIn(x), e)]).filter(([x, o]) => String(x.Handicap ?? "") !== String(o.Handicap) || String(x["Hdcp from"] || "") !== o["Hdcp from"]).map(([, o]) => o);
+        // Rows written before the "Hdcp from" column existed get it once from a staff device; after that the sheet script keeps handicaps right.
+        SHEET._hfix = SHEET._hfix || {};
+        if (SHEET.key() && !SHEET._hfix[e.date]) { SHEET._hfix[e.date] = 1; const fix = (j.data["Check-ins"] || []).filter(x => !String(x["Hdcp from"] || "").trim() && (+x.Average || (x.Handicap !== "" && x.Handicap != null))).map(x => SHEET.ckOut(SHEET.ckIn(x), e));
           if (fix.length) SHEET.send({ action: "saveCheckins", id: "hdcp" + e.date, date: e.date, rows: fix, removed: [] }); } }
       const by = {}; (j.data.Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1); (by[sq] = by[sq] || { scores: {}, savedOn: e.date }).scores[x["Entry id"] || ("ck-" + x["Member #"])] = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null ? null : +g).filter((g, i, a) => g != null || a.slice(i).some(y => y != null));
         const sg = String(x["Sample games"] || "").split(/[^0-9]+/).filter(Boolean).map(n => +n - 1); if (sg.length) (by[sq].sample = by[sq].sample || {})[x["Entry id"] || ("ck-" + x["Member #"])] = sg; });
@@ -1572,6 +1586,7 @@ const SHEET = {
   // Desk, check-in, scores, standings and TV keep the next (and last) tournament's check-ins and scores in step.
   startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!SHEET.ready() || document.hidden) return;
       if (!["desk", "checkin", "scores", "standings", "live", "bowlers", "data"].includes(v)) return; // the TV reads the sheet itself (TV.pull)
+      SHEET.sendPhone();
       [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x)); };
     SHEET._day = setInterval(tick, 15000); window.addEventListener("hashchange", tick); tick(); },
   // Setup panel: connect this device to the sheet with the staff key (until staff sign-in carries it for us).
