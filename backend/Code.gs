@@ -20,10 +20,10 @@ const PUBLIC_TABS = ['Tournaments', 'Results', 'Members', 'Jackpot Winners', 'Po
 const PRIVATE_COLS = ['Phone', 'Email'];           // never sent out by doGet
 // Old JSON copy columns (removed Nov 28: every value now has its own column, and the site rebuilds the setup from them).
 const SETUP_JSON = 'Setup (site data)', VENUE_JSON = 'Format (site data)';
-// Members tab (Greg, Nov 28): columns Member #, First name, Nickname, Last name, Full name, Average, Bonus pins, then the rest.
-// No handicap column: a handicap is always worked out from the average, never set by hand (Greg, Nov 28).
+// Members tab (Greg, Nov 28): columns Member #, First name, Nickname, Last name, Full name, Average, Hdcp, Bonus pins, then the rest.
+// "Hdcp" always shows the handicap the system works out from Average (Settings formula); it is never typed in by hand (Greg, Nov 28).
 const MEM_ALIAS = {};
-const MEM_ORDER = ['Member #', 'First name', 'Nickname', 'Last name', 'Full name', 'Average', 'Bonus pins'];
+const MEM_ORDER = ['Member #', 'First name', 'Nickname', 'Last name', 'Full name', 'Average', 'Hdcp', 'Bonus pins'];
 // Tabs with dates are kept oldest at the top, newest at the bottom (Greg, Nov 28). Sort keys per tab, in order.
 // What makes a row "the same row" for the Import page (Members: Member #, else Full name).
 const IMPORT_KEYS = { 'Members': ['Full name'], 'Schedule': ['Date'], 'Tournaments': ['Date'], 'Results': ['Date', 'Bowler'], 'Jackpot Winners': ['Date', 'Bowler', 'Jackpot'],
@@ -118,6 +118,7 @@ const ACTIONS = {
     });
     if (add.length) appendRows(tab, add);
     if (tab === 'Members') sortMembers(s); else if (updated) sortTab(tab);
+    if (tab === 'Members') fillMembersHdcp(); else if (tab === 'Check-ins') fillAllHdcp(); // handicaps are always worked out, never imported
     return { added: add.length, updated, skipped };
   },
   // A bowler checks in from their phone (public). One row per bowler per squad; a repeat replaces the old row.
@@ -193,6 +194,9 @@ const ACTIONS = {
     const was = String(b.was || '').trim().toLowerCase(); // the row's name before a rename on the site
     const hit = (was && rows.find(r => nameKey(r['Full name']) === nameKey(was))) || rows.find(r => m['Member #'] && String(r['Member #']) === String(m['Member #'])) || rows.find(r => r['Full name'] && nameKey(r['Full name']) === nameKey(full)); // "Jr." and "Jr" are the same row
     m['Full name'] = full;
+    delete m['Hdcp']; delete m['Handicap override'];
+    const avg = 'Average' in m ? m['Average'] : hit ? hit['Average'] : '';
+    m['Hdcp'] = hcpOf(avg, hcpRule());
     if (hit) upsert('Members', 'Full name', hit['Full name'], m); else appendRows('Members', [m]);
     sortMembers();
     return {};
@@ -210,7 +214,7 @@ const ACTIONS = {
   saveSettings(b) {
     const ss = SpreadsheetApp.getActive(); if (!ss.getSheetByName('Settings')) ss.insertSheet('Settings').getRange(1, 1, 1, 2).setValues([['Setting', 'Value']]);
     Object.keys(b.settings || {}).forEach(k => upsert('Settings', 'Setting', k, { 'Setting': k, 'Value': b.settings[k] }));
-    if (Object.keys(b.settings || {}).some(k => /^Handicap:/.test(k))) fillAllHdcp(); // a new formula reaches every check-in
+    if (Object.keys(b.settings || {}).some(k => /^Handicap:/.test(k))) { fillAllHdcp(); fillMembersHdcp(); } // a new formula reaches every check-in and member
     return {};
   },
   // Staff change the pots on Setup. Adds a dated row; the "Current" formulas pick the newest one.
@@ -562,8 +566,7 @@ function hcpRule() {
   return { base: n('Handicap: base average', 220), pct: n('Handicap: percent', 90), min: n('Handicap: lowest average', 125) };
 }
 function fillHdcp(r, H) {
-  const avg = +r['Average'] || 0;
-  r['Handicap'] = avg ? Math.trunc((H.base - Math.max(H.min || 0, avg)) * H.pct / 100) : '';
+  r['Handicap'] = hcpOf(r['Average'], H);
   delete r['Hdcp from'];
   return r;
 }
@@ -575,8 +578,32 @@ function fillAllHdcp() {
   s.getRange(2, hc + 1, rows.length, 1).setValues(rows.map(r => [fillHdcp(Object.assign({}, r), H)['Handicap']]));
 }
 function fixHdcpFill() {
-  [['Check-ins', 'Hdcp from'], ['Members', 'Hdcp'], ['Members', 'Handicap override']].forEach(([t, k]) => { const s = SpreadsheetApp.getActive().getSheetByName(t); if (!s || s.getLastColumn() < 1) return;
+  [['Check-ins', 'Hdcp from'], ['Members', 'Handicap override']].forEach(([t, k]) => { const s = SpreadsheetApp.getActive().getSheetByName(t); if (!s || s.getLastColumn() < 1) return;
     const c = headers(s).indexOf(k); if (c >= 0) s.deleteColumn(c + 1); });
-  fillAllHdcp();
+  fillAllHdcp(); fillMembersHdcp();
+}
+function hcpOf(avg, H) { avg = +avg || 0; return avg ? Math.trunc((H.base - Math.max(H.min || 0, avg)) * H.pct / 100) + 0 : ''; }
+// Members "Hdcp" = the worked-out handicap for every member (only that column is written).
+function fillMembersHdcp() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Members'); if (!s || s.getLastRow() < 2) return;
+  ensureCols(s, ['Hdcp']);
+  const h = headers(s), c = h.indexOf('Hdcp'), H = hcpRule(), rows = readTabRaw(s);
+  s.getRange(2, c + 1, rows.length, 1).setValues(rows.map(r => [hcpOf(r['Average'], H)]));
+}
+// Someone types in the sheet itself: a new Average (Members or Check-ins) or a new formula on Settings updates the handicaps.
+// (Simple trigger: runs on its own in this sheet, no setup needed.)
+function onEdit(e) {
+  try {
+    const s = e.range.getSheet(), n = s.getName(); if (e.range.getRow() < 2 && n !== 'Settings') return;
+    if (n === 'Settings') { fillAllHdcp(); fillMembersHdcp(); return; }
+    if (n !== 'Members' && n !== 'Check-ins') return;
+    const h = headers(s), a = h.indexOf('Average') + 1, out = h.indexOf(n === 'Members' ? 'Hdcp' : 'Handicap') + 1;
+    if (a < 1 || out < 1) return;
+    const c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
+    if ((a < c1 || a > c2) && (out < c1 || out > c2)) return; // only an Average edit (or someone typing over the handicap)
+    const r1 = Math.max(2, e.range.getRow()), nr = e.range.getRow() + e.range.getNumRows() - r1; if (nr < 1) return;
+    const H = hcpRule(), avgs = s.getRange(r1, a, nr, 1).getValues();
+    s.getRange(r1, out, nr, 1).setValues(avgs.map(([v]) => [hcpOf(v, H)]));
+  } catch (err) { console.error('onEdit: ' + err); }
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }
