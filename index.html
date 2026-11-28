@@ -1500,11 +1500,11 @@ const SHEET = {
     SHEET.set(SHEET.CACHE, c);
     const ed = CK.get("9tap-member-edits", {}); if (row["Member #"] && ed[row["Member #"]]) { delete ed[row["Member #"]]; CK.put("9tap-member-edits", ed); } // the sheet row is the truth now
     if (SHEET.NICK in patch && SHEET.nkKey() !== SHEET.NICK) { row[SHEET.nkKey()] = patch[SHEET.NICK]; delete row[SHEET.NICK]; } // old header until the script renames it
-    const out = {}; ["Member #", "First name", "Last name", "Full name", SHEET.NICK, ...SHEET.OLDNICKS, "Average", "Handicap override", "Bonus pins"].forEach(k => { if (k in row) out[k] = row[k] == null ? "" : row[k]; });
+    const out = {}; ["Member #", "First name", "Last name", "Full name", SHEET.NICK, ...SHEET.OLDNICKS, "Average", "Bonus pins"].forEach(k => { if (k in row) out[k] = row[k] == null ? "" : row[k]; });
     SHEET.send({ action: "saveMember", id: "mem:" + (was || row["Full name"]).toLowerCase(), was: was || "", member: out });
-    const num = String(row["Member #"] || "").trim(), ho = row["Handicap override"];
+    const num = String(row["Member #"] || "").trim();
     if (num) [CK.event(), SC.event()].forEach(ev => { const L = CK.list(ev); let hit = false;
-      L.forEach(r => { if (r.member !== num) return; hit = true; Object.assign(r, { first: row["First name"] || r.first, last: row["Last name"] || r.last, avg: +row.Average || r.avg, bonus: +row["Bonus pins"] || 0, hcp: ho === "" || ho == null ? null : +ho }); });
+      L.forEach(r => { if (r.member !== num) return; hit = true; Object.assign(r, { first: row["First name"] || r.first, last: row["Last name"] || r.last, avg: +row.Average || r.avg, bonus: +row["Bonus pins"] || 0, hcp: null }); });
       if (hit) CK.save(ev, L); });
     return row["Full name"];
   },
@@ -1524,18 +1524,16 @@ const SHEET = {
       .map(r => Object.assign(r, { full: r.full || (r.first + " " + r.last).trim() })).filter(r => r.full); },
   members() { const M = (SHEET.get(SHEET.CACHE, {}).data || {}).Members || [];
     return M.filter(r => String(r["Member #"] || "").trim()).map(r => ({ member: String(r["Member #"]).trim(), first: r["First name"] || "", last: r["Last name"] || "", city: r.City || "",
-      avg: +r.Average || 0, bonus: +r["Bonus pins"] || 0, hcp: r["Handicap override"] === "" || r["Handicap override"] == null ? null : +r["Handicap override"], nick: SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) })); },
+      avg: +r.Average || 0, bonus: +r["Bonus pins"] || 0, hcp: null, nick: SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) })); },
   ready() { return SHEET.members().length >= 1; },
   yes: v => v ? "Yes" : "",
   sqTime(e, i) { const c = CFG.get(e); return CFG.normT((c.squads || [])[i] || (e.squads || [])[i] || ""); },
-  // Check-ins tab: "Handicap" is the handicap each bowler bowls with; "Hdcp from" says if staff set it by hand or it comes from the average
-  // (Setup -> Tour formula). Older rows have no "Hdcp from": a number there was always set by hand.
-  hand: r => r && r.hcp != null && r.hcp !== "",
-  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": r.member, "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": SHEET.hand(r) ? +r.hcp : r.avg ? CK.hcp(r.avg) : "", "Hdcp from": SHEET.hand(r) ? "Set by hand" : r.avg ? "Average" : "",
+  // Check-ins tab: "Handicap" is always worked out from the average with the Setup -> Tour formula (never set by hand; Greg, Nov 28).
+  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": r.member, "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": r.avg ? CK.hcp(r.avg) : "",
     "Bonus pins": r.bonus || "", "New member": SHEET.yes(r.isNew), "Lane": r.lane || "", "9-Tap Jackpot": SHEET.yes(r.jackpot), "Progressive": r.prog || "", "Bowl with": r.friend || "",
     "Checked in by": r.via || "", "Paid": SHEET.yes(r.paid), "Sample": r.sample ? "Sample" : "", "Checked in at": r.at ? new Date(r.at).toISOString() : "" }; },
   ckIn(x) { return { member: String(x["Member #"]), first: x["First name"], last: x["Last name"], city: x.City, avg: +x.Average || 0, bonus: +x["Bonus pins"] || 0,
-    hcp: /^average/i.test(String(x["Hdcp from"] || "").trim()) || x.Handicap === "" || x.Handicap == null ? null : +x.Handicap, isNew: !!x["New member"], squad: Math.max(0, (+x.Squad || 1) - 1), lane: +x.Lane || null, pos: "",
+    hcp: null, isNew: !!x["New member"], squad: Math.max(0, (+x.Squad || 1) - 1), lane: +x.Lane || null, pos: "",
     jackpot: !!x["9-Tap Jackpot"], prog: x.Progressive === "" ? 0 : (isNaN(+x.Progressive) ? x.Progressive : +x.Progressive), friend: x["Bowl with"] || "",
     via: x["Checked in by"] || "", sample: !!String(x.Sample || "").trim(), paid: /^(y|yes|true|1|x|paid)/i.test(String(x.Paid || "").trim()), at: Date.parse(x["Checked in at"]) || Date.now() }; },
   // Check-in list saved on this device: staff send the whole day; a bowler's phone sends just its own new check-in.
@@ -1579,9 +1577,9 @@ const SHEET = {
         const v = JSON.stringify(got);
         if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); }
         // A staff device fills in the sheet's handicaps when they're missing or out of date (older rows, a new formula on Setup -> Tour, a new average).
-        // Rows written before the "Hdcp from" column existed get it once from a staff device; after that the sheet script keeps handicaps right.
+        // A staff device puts the worked-out handicap on any row that's missing it or out of date (once per day per device; the sheet script keeps it right after that).
         SHEET._hfix = SHEET._hfix || {};
-        if (SHEET.key() && !SHEET._hfix[e.date]) { SHEET._hfix[e.date] = 1; const fix = (j.data["Check-ins"] || []).filter(x => !String(x["Hdcp from"] || "").trim() && (+x.Average || (x.Handicap !== "" && x.Handicap != null))).map(x => SHEET.ckOut(SHEET.ckIn(x), e));
+        if (SHEET.key() && !SHEET._hfix[e.date]) { SHEET._hfix[e.date] = 1; const fix = (j.data["Check-ins"] || []).map(x => [x, SHEET.ckOut(SHEET.ckIn(x), e)]).filter(([x, o]) => String(x.Handicap ?? "") !== String(o.Handicap) || String(x["Hdcp from"] || "") !== "").map(([, o]) => o);
           if (fix.length) SHEET.send({ action: "saveCheckins", id: "hdcp" + e.date, date: e.date, rows: fix, removed: [] }); } }
       const by = {}; (j.data.Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1); (by[sq] = by[sq] || { scores: {}, savedOn: e.date }).scores[x["Entry id"] || ("ck-" + x["Member #"])] = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null ? null : +g).filter((g, i, a) => g != null || a.slice(i).some(y => y != null));
         const sg = String(x["Sample games"] || "").split(/[^0-9]+/).filter(Boolean).map(n => +n - 1); if (sg.length) (by[sq].sample = by[sq].sample || {})[x["Entry id"] || ("ck-" + x["Member #"])] = sg; });
@@ -1903,7 +1901,7 @@ const VIEWS = {
       <p class="meta" id="dt-info"></p></div>
       <div class="dt-wrap bw-scroll"><table class="dt-grid" id="dt-grid"></table></div>
       <div id="dt-msg" class="toast" hidden></div>
-      <p class="foot-note">Leave Hdcp empty to use ${TOUR.hcText()} (set on Setup → Tour); the grey number shows that. Bonus pins (0 to 5) are added on top. Changes reach the Desk, check-in, scores and standings right away. Phone and email aren't shown here.</p>
+      <p class="foot-note">Hdcp is always worked out from the average: ${TOUR.hcText()} (set on Setup → Tour). Bonus pins (0 to 5) are added on top. Changes reach the Desk, check-in, scores and standings right away. Phone and email aren't shown here.</p>
     </section>`;
   },
 
@@ -2049,7 +2047,7 @@ const VIEWS = {
           <div class="su-hcf"><span>Handicap =</span><input id="su-hcpct" type="number" inputmode="numeric" min="0" max="100" value="${t.hcpPct}" class="su-mini" aria-label="Percent"><span>% of (</span><input id="su-hcbase" type="number" inputmode="numeric" min="100" max="300" value="${t.hcpBase}" class="su-mini" aria-label="Base average"><span>− average)</span></div>
           <div class="su-hcf"><label for="su-hcmin">Lowest average used</label><input id="su-hcmin" type="number" inputmode="numeric" min="0" max="300" value="${t.hcpMin}" class="su-mini"></div>
           <div id="su-hcex"></div>
-          <p class="meta">Used for every bowler unless they have their own Hdcp on the Bowlers page. Bonus pins are added on top.</p></div>
+          <p class="meta">Used for every bowler; a handicap is never set by hand. Bonus pins are added on top.</p></div>
         <div class="panel su-card su-wide"><h3>Next squad's check-in</h3>
           <div class="su-q"><span class="sc-lbl">Later squads: check-in opens</span><div class="su-inl">${step("su-open", t.openMins, "minutes")}<span>minutes before the squad time</span></div></div>
           <p class="meta">The first squad opens when the Desk presses Open check-in.</p></div>
@@ -3545,11 +3543,11 @@ const CK = {
     return CK._m.concat(CK.newMembers()).map(m => ed[m.member] ? Object.assign({}, m, ed[m.member]) : m);
   },
   // Handicap: a staff-set handicap wins; otherwise the Tour formula (Setup -> Tour, Settings tab; 90% of 220 - average). Bonus pins are added on top.
-  rh(x) { return x && x.hcp != null && x.hcp !== "" ? +x.hcp : CK.hcp(x && x.avg); },
+  rh(x) { return CK.hcp(x && x.avg); }, // always from the average (never set by hand)
   // Save a member's details (staff Bowlers page). Sample members get an override; added members are edited in place.
   // Today's check-ins (and the last tournament's) pick up the change so the Desk, scores and standings agree.
   saveMember(m) {
-    if (SHEET.ready()) SHEET.send({ action: "saveMember", id: "m" + m.member, member: { "Member #": m.member, "First name": m.first, "Last name": m.last, "Average": m.avg || "", "Handicap override": m.hcp == null ? "" : m.hcp, "Bonus pins": m.bonus || "" } });
+    if (SHEET.ready()) SHEET.send({ action: "saveMember", id: "m" + m.member, member: { "Member #": m.member, "First name": m.first, "Last name": m.last, "Average": m.avg || "", "Bonus pins": m.bonus || "" } });
     const nm = CK.newMembers(), i = nm.findIndex(x => x.member === m.member), keep = { first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.bonus, hcp: m.hcp };
     if (i >= 0) { Object.assign(nm[i], keep); CK.put("9tap-newmembers", nm); }
     else if (CK._m.some(x => x.member === m.member)) { const ed = CK.get("9tap-member-edits", {}); ed[m.member] = keep; CK.put("9tap-member-edits", ed); }
@@ -3612,7 +3610,7 @@ const CK = {
   },
   checkIn(e, m, sq, opts) {
     const l = CK.list(e);
-    const r = { member: m.member, first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.isNew ? 0 : m.bonus || 0, hcp: m.hcp != null ? m.hcp : null, isNew: !!m.isNew, squad: sq, lane: null, pos: "", jackpot: opts.jackpot, prog: opts.prog, friend: opts.friend || "", via: opts.desk ? "desk" : "phone", paid: false, at: Date.now() };
+    const r = { member: m.member, first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.isNew ? 0 : m.bonus || 0, hcp: null, isNew: !!m.isNew, squad: sq, lane: null, pos: "", jackpot: opts.jackpot, prog: opts.prog, friend: opts.friend || "", via: opts.desk ? "desk" : "phone", paid: false, at: Date.now() };
     const f = CK.friendOf(l, sq, r.friend, r);
     l.push(r); if (opts.paid) CK.payIn(e, l, r); CK.save(e, l); // a lane only once they've paid (Greg: unpaid bowlers don't bowl)
     const repeat = null;
@@ -3627,7 +3625,7 @@ const CK = {
     for (let i = 0; i < 20; i++) {
       let first, last; do { first = pickA(SC.FIRST); last = pickA(SC.LAST); } while (names.has(first + " " + last)); names.add(first + " " + last);
       const isNew = i % 7 === 3, avg = isNew && i % 2 ? null : R(138, 224);
-      mk.push({ member: nextId(), first, last, city: pickA(["Everett", "Lynnwood", "Kent", "Tacoma", "Seattle", "Bremerton", "Renton", "Marysville"]), avg, bonus: isNew || i % 5 === 0 ? 0 : R(1, 5), hcp: i === 9 ? 30 : null, isNew,
+      mk.push({ member: nextId(), first, last, city: pickA(["Everett", "Lynnwood", "Kent", "Tacoma", "Seattle", "Bremerton", "Renton", "Marysville"]), avg, bonus: isNew || i % 5 === 0 ? 0 : R(1, 5), hcp: null, isNew,
         squad: sq, lane: null, pos: "", jackpot: Math.random() < .55, prog: isNew ? pickA([0, 10]) : pickA([0, 0, 20, 20]), friend: "", via: i % 3 === 0 ? "desk" : "phone", paid: false, sample: true, at: Date.now() - (20 - i) * 90000 });
     }
     // bowl-with requests: some pairs where both pay (same pair of lanes), one with a friend who hasn't paid, one with a real member not here
@@ -4200,14 +4198,13 @@ function wireDesk() {
         <button type="button" class="dk-del" data-del aria-label="Remove ${esc(r.first)} ${esc(r.last)} from this squad" title="Remove from this squad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
         <span class="sc-lane dk-lane">${r.lane ? r.lane + r.pos : "–"}</span>
         <div class="dk-who"><div class="dk-whomain"><b>${esc(r.first)} ${esc(r.last)}</b> ${r.paid ? "" : `<span class="tag dk-owe">Not paid · owes ${owe(r)}</span>`} ${r.sample ? `<span class="tag">Sample</span>` : ""} ${CK.reentry(e, r, l) ? `<span class="tag">Re-entry</span>` : ""} ${r.isNew ? `<span class="tag">New member</span>` : ""}
-          <small>#${esc(r.member)}${r.avg ? ` · Avg ${r.avg} · Hdcp ${CK.rh(r)}${r.hcp != null && r.hcp !== "" ? " (set by hand)" : ""} · Bonus pins ${r.bonus || 0}` : ` · <b class="dk-need">Average not set yet</b>`}</small>
+          <small>#${esc(r.member)}${r.avg ? ` · Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : ` · <b class="dk-need">Average not set yet</b>`}</small>
           <small>${r.via === "desk" ? "Checked in at the desk · " : "Self check-in · "}${r.friend ? `Wants to bowl with ${esc(CK.friends(r.friend).join(" and "))}` : "No friend request"}</small>${grp(r) ? `<small class="dk-grpline">${esc(grp(r))}</small>` : ""}
           ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).lim} per lane. Move someone to another lane.</small>` : ""}
           ${r.paid && r.lane && CFG.down(cf).includes(r.lane) ? `<small class="dk-warn">Lanes ${CK.pairName(CK.pair(r.lane))} are out of service. Move to another pair.</small>` : ""}
           ${CK.repeatOf(e, l, r, r.lane) ? `<small class="dk-warn">Repeat pair: already bowled lanes ${CK.pairName(CK.pair(r.lane))} in the ${esc(CK.repeatOf(e, l, r, r.lane))} squad. Move to another pair.</small>` : ""}</div>
           ${r.avg && !DKSET[r.member + ":" + r.squad] ? "" : ((d) => `<div class="dk-set" title="Needs setting before this bowler can bowl">
             <label class="field"><span>Tour avg</span><input data-set="avg" type="number" inputmode="numeric" min="50" max="300" placeholder="Set" value="${esc(String(d.avg ?? (r.avg || "")))}"></label>
-            <label class="field"><span>Hdcp</span><input data-set="hcp" type="number" inputmode="numeric" value="${esc(String(d.hcp ?? (r.hcp != null && r.hcp !== "" ? r.hcp : "")))}" placeholder="Auto"></label>
             <label class="field"><span>Bonus pins</span><input data-set="bonus" type="number" inputmode="numeric" min="0" max="5" value="${esc(String(d.bonus ?? (r.isNew ? 0 : r.bonus || 0)))}"></label>
             <button type="button" class="btn btn-primary dk-setsave" data-setsave>Save</button></div>`)(DKSET[r.member + ":" + r.squad] || {})}</div>
         <div class="dk-ctl">
@@ -4239,7 +4236,7 @@ function wireDesk() {
       row.querySelectorAll("[data-set]").forEach(el => el.addEventListener("input", () => { DKSET[dk()] = Object.assign(DKSET[dk()] || {}, { [el.dataset.set]: el.value }); }));
       const sv = row.querySelector("[data-setsave]");
       if (sv) sv.addEventListener("click", () => { const [L, me] = r(); if (!me) return; const v = k => row.querySelector(`[data-set="${k}"]`).value.trim();
-        me.avg = Number(v("avg")) || null; me.hcp = v("hcp") === "" ? null : Math.round(+v("hcp")); me.bonus = Math.max(0, Math.min(5, Math.round(+v("bonus") || 0)));
+        me.avg = Number(v("avg")) || null; me.hcp = null; me.bonus = Math.max(0, Math.min(5, Math.round(+v("bonus") || 0)));
         const nm = CK.newMembers(), x = nm.find(m => m.member === me.member); if (x) { Object.assign(x, { avg: me.avg, hcp: me.hcp, bonus: me.bonus }); CK.put("9tap-newmembers", nm); }
         delete DKSET[dk()]; CK.save(e, L); draw();
         msg(me.avg ? `${me.first} ${me.last} saved: average ${me.avg}, handicap ${CK.rh(me)}, ${me.bonus || 0} bonus pins.` : `${me.first} ${me.last} saved. Their average still needs setting before they can bowl.`); });
@@ -4439,6 +4436,7 @@ function wireData(mode) {
     $("#dt-grid").innerHTML = `<thead><tr>${cols.map(([k]) => `<th>${k === "_act" ? "" : ({ "Handicap override": "Hdcp" })[k] || k}</th>`).join("")}</tr></thead><tbody>${all.map(({ r }) => `
       <tr data-k="${v(r["Full name"] || "")}" class="${r._new ? "new " : ""}${ed(r) ? "editing" : ""}">${cols.map(([k, t]) => k === "_act"
         ? `<td class="dt-act">${ed(r) ? `<button type="button" class="btn btn-primary dt-btn" data-save>Save</button><button type="button" class="ck-back" data-cancel>Cancel</button>` : `<button type="button" class="ck-back" data-edit>Edit</button><button type="button" class="ck-back dt-delbtn" data-delm>Delete</button>`}</td>`
+        : k === "Handicap override" ? `<td class="num">${+r.Average ? CK.hcp(+r.Average) : ""}</td>`
         : ed(r) ? `<td><input data-f="${v(k)}" value="${v(cell(r, k))}" ${t ? 'inputmode="numeric" class="dt-n"' : ""}${k === "Handicap override" && +r.Average ? ` placeholder="${CK.hcp(+r.Average)}" title="Empty = ${CK.hcp(+r.Average)} from the average"` : ""}></td>`
         : `<td class="${t ? "num" : ""}">${k === "Handicap override" && (r[k] === "" || r[k] == null) ? (+r.Average ? `<span class="meta">${CK.hcp(+r.Average)}</span>` : "") : k === "Last name" || k === "First name" ? `<b>${v(cell(r, k))}</b>` : v(cell(r, k))}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="8" class="dt-none">No members match.</td></tr>`}</tbody>`;
   };
@@ -4449,7 +4447,7 @@ function wireData(mode) {
   });
   const saveMem = tr => {
     { const was = tr.dataset.k, patch = {}, el = tr.querySelector("[data-f]"); tr.querySelectorAll("[data-f]").forEach(i => patch[i.dataset.f] = i.value.trim());
-      if (["Average", "Bonus pins", "Handicap override"].some(k => patch[k] !== "" && isNaN(+patch[k]))) { msg("Average, handicap and bonus pins must be numbers."); return; }
+      if (["Average", "Bonus pins"].some(k => patch[k] !== "" && isNaN(+patch[k]))) { msg("Average, handicap and bonus pins must be numbers."); return; }
       const num = patch["Member #"]; if (num && memRows().some(r => String(r["Member #"] || "").trim() === num && String(r["Full name"] || "") !== was)) { msg(`Member # ${num} already belongs to someone else.`); el.value = ""; return; }
       if (!patch["First name"] || !patch["Last name"]) { msg("A member needs a first and last name. Nothing saved yet."); return; }
       const nk = x => String(x || "").toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim(), dup = memRows().find(r => !r._new && String(r["Full name"] || "") !== was && nk(r["Full name"]) === nk(patch["First name"] + " " + patch["Last name"]));
@@ -4490,7 +4488,7 @@ function wireData(mode) {
   if ($("#dt-tabs")) $("#dt-tabs").addEventListener("click", ev => { const b = ev.target.closest("[data-t]"); if (!b) return; tab = b.dataset.t; $("#dt-tabs").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); $("#dt-q").value = ""; draw(); });
   $("#dt-q").addEventListener("input", draw);
   if ($("#dt-csv")) $("#dt-csv").addEventListener("click", () => {
-    const K = ["Member #", "First name", "Nickname", "Last name", "Average", "Handicap override", "Bonus pins"], rows = [K.concat("Handicap used")].concat(memRows().filter(r => !r._new).map(r => K.map(k => k === "Nickname" ? SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) : r[k] == null ? "" : r[k]).concat(r["Handicap override"] !== "" && r["Handicap override"] != null ? r["Handicap override"] : r.Average ? CK.hcp(+r.Average) : "")));
+    const K = ["Member #", "First name", "Nickname", "Last name", "Average", "Bonus pins"], rows = [K.concat("Handicap")].concat(memRows().filter(r => !r._new).map(r => K.map(k => k === "Nickname" ? SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) : r[k] == null ? "" : r[k]).concat(r.Average ? CK.hcp(+r.Average) : "")));
     const csv = rows.map(r => r.map(x => /[",\n]/.test(String(x)) ? `"${String(x).replace(/"/g, '""')}"` : x).join(",")).join("\n");
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "9-tap-members.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
@@ -4504,7 +4502,7 @@ function wireData(mode) {
 const IMP = {
   // Each kind of data: its sheet tab, the columns to fill, and the columns that say "this row is already there".
   T: {
-    Members: { label: "Members", cols: ["Member #", "First name", "Nickname", "Last name", "Full name", "Average", "Hdcp", "Bonus pins", "Phone", "Email", "Notes"], key: ["Member #|Full name"], need: ["Full name"] },
+    Members: { label: "Members", cols: ["Member #", "First name", "Nickname", "Last name", "Full name", "Average", "Bonus pins", "Phone", "Email", "Notes"], key: ["Member #|Full name"], need: ["Full name"] },
     Schedule: { label: "Schedule (tournament dates)", cols: ["Date", "Venue", "City", "Squad times", "Event / note", "Invite only"], key: ["Date"], need: ["Date", "Venue"] },
     Results: { label: "Results (places and prizes)", cols: ["Date", "Center", "Place", "Bowler", "Total", "Handicap", "Bonus pins", "Prize"], key: ["Date", "Bowler"], need: ["Date", "Bowler"] },
     Tournaments: { label: "Tournaments (winner, entries, payout)", cols: ["Date", "Center", "City", "Event / note", "Winner", "Winning total", "1st prize", "Entries", "Total paid", "Cut (last cash)"], key: ["Date"], need: ["Date"] },
