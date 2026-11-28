@@ -1514,11 +1514,14 @@ const SHEET = {
   ready() { return SHEET.members().length >= 1; },
   yes: v => v ? "Yes" : "",
   sqTime(e, i) { const c = CFG.get(e); return CFG.normT((c.squads || [])[i] || (e.squads || [])[i] || ""); },
-  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": r.member, "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": r.hcp == null ? "" : r.hcp,
+  // Check-ins tab: "Handicap" is the handicap each bowler bowls with; "Hdcp from" says if staff set it by hand or it comes from the average
+  // (Setup -> Tour formula). Older rows have no "Hdcp from": a number there was always set by hand.
+  hand: r => r && r.hcp != null && r.hcp !== "",
+  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": r.member, "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": SHEET.hand(r) ? +r.hcp : r.avg ? CK.hcp(r.avg) : "", "Hdcp from": SHEET.hand(r) ? "Set by hand" : r.avg ? "Average" : "",
     "Bonus pins": r.bonus || "", "New member": SHEET.yes(r.isNew), "Lane": r.lane || "", "9-Tap Jackpot": SHEET.yes(r.jackpot), "Progressive": r.prog || "", "Bowl with": r.friend || "",
     "Checked in by": r.via || "", "Paid": SHEET.yes(r.paid), "Sample": r.sample ? "Sample" : "", "Checked in at": r.at ? new Date(r.at).toISOString() : "" }; },
   ckIn(x) { return { member: String(x["Member #"]), first: x["First name"], last: x["Last name"], city: x.City, avg: +x.Average || 0, bonus: +x["Bonus pins"] || 0,
-    hcp: x.Handicap === "" || x.Handicap == null ? null : +x.Handicap, isNew: !!x["New member"], squad: Math.max(0, (+x.Squad || 1) - 1), lane: +x.Lane || null, pos: "",
+    hcp: /^average/i.test(String(x["Hdcp from"] || "").trim()) || x.Handicap === "" || x.Handicap == null ? null : +x.Handicap, isNew: !!x["New member"], squad: Math.max(0, (+x.Squad || 1) - 1), lane: +x.Lane || null, pos: "",
     jackpot: !!x["9-Tap Jackpot"], prog: x.Progressive === "" ? 0 : (isNaN(+x.Progressive) ? x.Progressive : +x.Progressive), friend: x["Bowl with"] || "",
     via: x["Checked in by"] || "", sample: !!String(x.Sample || "").trim(), paid: /^(y|yes|true|1|x|paid)/i.test(String(x.Paid || "").trim()), at: Date.parse(x["Checked in at"]) || Date.now() }; },
   // Check-in list saved on this device: staff send the whole day; a bowler's phone sends just its own new check-in.
@@ -1546,7 +1549,10 @@ const SHEET = {
     return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.ok) return; const q = SHEET.get(SHEET.QUEUE, []), changed = [];
       if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), v = JSON.stringify((j.data["Check-ins"] || []).map(SHEET.ckIn));
-        if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); } }
+        if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); }
+        // A staff device fills in the sheet's handicaps when they're missing or out of date (older rows, a new formula on Setup -> Tour, a new average).
+        if (SHEET.key()) { const fix = (j.data["Check-ins"] || []).map(x => [x, SHEET.ckOut(SHEET.ckIn(x), e)]).filter(([x, o]) => String(x.Handicap ?? "") !== String(o.Handicap) || String(x["Hdcp from"] || "") !== o["Hdcp from"]).map(([, o]) => o);
+          if (fix.length) SHEET.send({ action: "saveCheckins", id: "hdcp" + e.date, date: e.date, rows: fix, removed: [] }); } }
       const by = {}; (j.data.Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1); (by[sq] = by[sq] || { scores: {}, savedOn: e.date }).scores[x["Entry id"] || ("ck-" + x["Member #"])] = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null ? null : +g).filter((g, i, a) => g != null || a.slice(i).some(y => y != null));
         const sg = String(x["Sample games"] || "").split(/[^0-9]+/).filter(Boolean).map(n => +n - 1); if (sg.length) (by[sq].sample = by[sq].sample || {})[x["Entry id"] || ("ck-" + x["Member #"])] = sg; });
       Object.keys(by).forEach(sq => { if (q.some(x => x.action === "saveScores" && x.date === e.date && String(x.squad - 1) === sq)) return; const k = SC.key(e, +sq), v = JSON.stringify(by[sq]);

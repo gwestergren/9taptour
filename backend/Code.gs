@@ -290,7 +290,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28f';
+const FIX_VER = 'fix-2026-11-28g';
 function runFixes() {
   let lock = null;
   try {
@@ -298,7 +298,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixHdcpFromCol].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -497,10 +497,22 @@ function readTab(name) {
   });
 }
 // Adds any header the site sends that the tab doesn't have yet (at the right end).
+// A few new columns go right after a related one instead: "Hdcp from" (set by hand / from the average) sits next to "Handicap".
+const COL_AFTER = { 'Hdcp from': 'Handicap' };
 function ensureCols(s, keys) {
-  const h = headers(s), add = keys.filter(k => k && h.indexOf(k) < 0);
+  let add = keys.filter(k => k && headers(s).indexOf(k) < 0);
+  add.filter(k => COL_AFTER[k]).forEach(k => { const at = headers(s).indexOf(COL_AFTER[k]); if (at < 0) return;
+    s.insertColumnAfter(at + 1); s.getRange(1, at + 2).setValue(k).setFontWeight('bold'); add = add.filter(x => x !== k); });
+  const h = headers(s);
   if (add.length) { s.getRange(1, h.length + 1, 1, add.length).setValues([add]).setFontWeight('bold'); }
   return headers(s);
+}
+// One-time (Nov 28): if the site already added "Hdcp from" at the right end (before this script version), move it next to "Handicap".
+function fixHdcpFromCol() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Check-ins'); if (!s || s.getLastColumn() < 1) return;
+  const h = headers(s), f = h.indexOf('Hdcp from'), c = h.indexOf('Handicap');
+  if (f < 0 || c < 0 || f === c + 1) return;
+  s.moveColumns(s.getRange(1, f + 1, 1, 1), c + 2);
 }
 function toRow(h, o, old) {
   return h.map((k, i) => {
