@@ -1543,7 +1543,7 @@ const SHEET = {
   // On tournament day, read the day's check-ins and scores every 15 seconds so every phone, the Desk and the TV agree.
   pullDay(e) {
     if (!SHEET.ready() || !e) return Promise.resolve();
-    return fetch(SHEET.URL + "?tabs=Check-ins,Scores&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
+    return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.ok) return; const q = SHEET.get(SHEET.QUEUE, []), changed = [];
       if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), v = JSON.stringify((j.data["Check-ins"] || []).map(SHEET.ckIn));
         if (localStorage.getItem(k) !== v) { try { localStorage.setItem(k, v); } catch (_) {} changed.push(k); } }
@@ -1552,6 +1552,12 @@ const SHEET = {
       Object.keys(by).forEach(sq => { if (q.some(x => x.action === "saveScores" && x.date === e.date && String(x.squad - 1) === sq)) return; const k = SC.key(e, +sq), v = JSON.stringify(by[sq]);
         const v2 = v;
         if (localStorage.getItem(k) !== v2) { try { localStorage.setItem(k, v2); } catch (_) {} changed.push(k); } });
+      // A squad with no score rows in the sheet (cleared or deleted on another device) is cleared here too, so a TV never keeps old scores.
+      e.squads.forEach((_, sq) => { if (by[sq] || q.some(x => x.action === "saveScores" && x.date === e.date && x.squad - 1 === sq)) return; const k = SC.key(e, sq);
+        if (localStorage.getItem(k) != null) { try { localStorage.removeItem(k); } catch (_) {} changed.push(k); } });
+      // Demo mode is shared through the sheet's Settings tab, so a TV on another computer follows the staff Demo mode box.
+      if (j.data.Settings && !q.some(x => x.action === "saveSettings")) { const r = j.data.Settings.find(x => x.Setting === FIN.DEMO_SET), on = !!(r && /^(yes|1|true|on)$/i.test(String(r.Value)));
+        if (on !== FIN.demo()) { FIN.setDemo(on, true); changed.push(FIN.DEMO); } }
       changed.forEach(key => window.dispatchEvent(new StorageEvent("storage", { key })));
     }).catch(() => {});
   },
@@ -3301,7 +3307,9 @@ const FIN = {
   get(date) { return FIN.all()[date] || null; },
   put(o) { try { localStorage.setItem(FIN.KEY, JSON.stringify(o)); } catch (_) {} },
   demo() { try { return localStorage.getItem(FIN.DEMO) === "1"; } catch (_) { return false; } },
-  setDemo(v) { try { v ? localStorage.setItem(FIN.DEMO, "1") : localStorage.removeItem(FIN.DEMO); } catch (_) {} },
+  DEMO_SET: "Demo mode (live standings any day)",
+  // local = only this browser (used when the setting came from the sheet); otherwise staff saves it to the sheet for every device.
+  setDemo(v, local) { try { v ? localStorage.setItem(FIN.DEMO, "1") : localStorage.removeItem(FIN.DEMO); } catch (_) {} if (!local) SHEET.send({ action: "saveSettings", settings: { [FIN.DEMO_SET]: v ? "Yes" : "" } }); },
   isDay(e) { return e.date === TODAY_ISO; },
   // What public Standings and the TV show: "live", "final" (today's day is finalized) or "off" (no tournament today).
   state(e) { if (FIN.get(e.date)) return FIN.isDay(e) || FIN.demo() ? "final" : "off"; return FIN.isDay(e) || FIN.demo() ? "live" : "off"; },
