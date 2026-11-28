@@ -1419,19 +1419,27 @@ const SHEET = {
     if (P.length) { const p = P[0], rec = Math.max(0, ...P.map(r => +r["9-Tap Jackpot"] || 0));
       SHEET.set("9tap-pots", { savedOn: SHEET.iso(p["Email sent"]), jackpot: +p["9-Tap Jackpot"] || 0, progressive: +p["Progressive Pot"] || 0, jackpotRecord: rec }); }
     // Setup and venue formats are rebuilt from the sheet's own columns (no JSON copy since Nov 28).
-    const num = x => x === "" || x == null || isNaN(+x) ? undefined : +x, list = x => String(x == null ? "" : x).split(",").map(t => t.trim()).filter(Boolean);
+    SHEET._applyRest(data);
+  },
+  H: (() => { const num = x => x === "" || x == null || isNaN(+x) ? undefined : +x, list = x => String(x == null ? "" : x).split(",").map(t => t.trim()).filter(Boolean);
     const fmtOf = (r, first, last) => { const f = {}, put = (k, v) => { if (v !== undefined && v !== "") f[k] = v; }, full = num(r["Max per lane when full"]);
       put("first", num(r[first])); put("last", num(r[last])); put("dir", r["Lane order"] === "down" ? "down" : r["Lane order"] ? "up" : undefined); put("max", num(r["Bowlers per lane"]));
       if (r["How to fill"]) f.fill = /one per lane/i.test(r["How to fill"]) ? "spread" : "lane";
       if (f.max !== undefined) { f.overflow = full !== undefined; f.overflowMax = full !== undefined ? full : f.max; }
       return f; };
+    return { num, list, fmtOf }; })(),
+  _applyRest(data) { const { fmtOf } = SHEET.H;
     const V = (data.Venues || []).filter(r => r.Venue && (r["Lanes (first)"] !== "" && r["Lanes (first)"] != null || (r["Format (site data)"] && typeof r["Format (site data)"] === "object")));
     if (V.length && !SHEET.get(SHEET.QUEUE, []).some(x => x.action === "saveVenues")) { const old = SHEET.get("9tap-venues", []); SHEET.set("9tap-venues", V.map((r, i) => ({ id: (old.find(o => o.name === r.Venue) || {}).id || "s" + i, name: r.Venue, city: r.City || "", fmt: Object.assign({}, typeof r["Format (site data)"] === "object" ? r["Format (site data)"] : {}, fmtOf(r, "Lanes (first)", "Lanes (last)")) }))); }
     const waiting = SHEET.get(SHEET.QUEUE, []); // a save that hasn't reached the sheet yet wins over the sheet's older copy
     { const m = {}; (data.Settings || []).forEach(r => { if (r.Setting) m[r.Setting] = r.Value; }); const n = x => x === "" || x == null || !(+x >= 0) ? null : +x;
       if (!waiting.some(x => x.action === "saveSettings") && Object.keys(m).some(k => SHEET.TOURSET[k])) { const t = SHEET.get("9tap-tour", {}) || {};
         Object.keys(SHEET.TOURSET).forEach(k => { if (!(k in m)) return; const f = SHEET.TOURSET[k]; t[f] = f === "fee" || f === "fee2" ? n(m[k]) : n(m[k]) == null ? undefined : n(m[k]); }); SHEET.set("9tap-tour", t); } }
-    (data.Tournaments || []).forEach(r => { const d = SHEET.iso(r.Date), old = r["Setup (site data)"] && typeof r["Setup (site data)"] === "object" ? r["Setup (site data)"] : null;
+    SHEET.applySetups(data.Tournaments || [], waiting);
+  },
+  // Tournaments tab rows -> each date's setup (check-in open, closed squads...). Returns the setup keys that changed.
+  applySetups(rows, waiting) { const { num, list, fmtOf } = SHEET.H, changed = [];
+    rows.forEach(r => { const d = SHEET.iso(r.Date), old = r["Setup (site data)"] && typeof r["Setup (site data)"] === "object" ? r["Setup (site data)"] : null;
       if (!d || !(r["Setup saved at"] || old) || waiting.some(x => x.action === "saveSetup" && x.date === d)) return;
       const s = Object.assign({}, old || {}, fmtOf(r, "First lane", "Last lane"), { saved: true }), k1 = x => list(x).map(n => +n - 1).filter(n => n >= 0);
       [["games", "Games bowled"], ["count", "Games that count"], ["openMins", "Check-in opens (min before squad)"], ["fee", "Entry fee"], ["fee2", "Re-entry fee"]].forEach(([k, c]) => { if (num(r[c]) !== undefined) s[k] = num(r[c]); });
@@ -1441,7 +1449,8 @@ const SHEET = {
       if ("Lanes out of service" in r) s.down = list(r["Lanes out of service"]).map(Number).filter(n => n > 0);
       if ("Setup confirmed at" in r) { if (r["Setup confirmed at"]) { s.confirmedSig = "sheet"; s.confirmedAt = r["Setup confirmed at"]; } else { delete s.confirmedSig; delete s.confirmedAt; } }
       if (r.Center) s.venueName = r.Center; delete s.venue;
-      SHEET.set("9tap-setup:" + d, s); });
+      const k = "9tap-setup:" + d, was = JSON.stringify(SHEET.get(k, null)); SHEET.set(k, s); if (JSON.stringify(s) !== was) changed.push(k); });
+    return changed;
   },
   // Load the last good copy right away (before the page draws), then ask the sheet for a fresh one.
   boot() { const c = SHEET.get(SHEET.CACHE, null); if (c && c.data) { SHEET.apply(c.data, true); SHEET.at = c.at; } },
@@ -1559,8 +1568,10 @@ const SHEET = {
   // On tournament day, read the day's check-ins and scores every 15 seconds so every phone, the Desk and the TV agree.
   pullDay(e, force) {
     if (!(force || SHEET.ready()) || !e) return Promise.resolve();
-    return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
+    return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings,Tournaments&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.ok) return; SHEET.dayAt = Date.now(); const q = SHEET.get(SHEET.QUEUE, []), changed = [];
+      // Check-in open / closed squads come from the Desk through the sheet's Tournaments tab, so every phone follows the Desk.
+      SHEET.applySetups((j.data.Tournaments || []).filter(r => SHEET.iso(r.Date) === e.date), q).forEach(k => changed.push(k));
       if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), got = (j.data["Check-ins"] || []).map(SHEET.ckIn);
         SHEET.get(SHEET.PHONE, []).filter(x => x.date === e.date).forEach(x => { const r = SHEET.ckIn(x.row); if (!got.some(g => g.member === r.member && g.squad === r.squad)) got.push(r); });
         const v = JSON.stringify(got);
@@ -3987,7 +3998,10 @@ function wireSetup() {
 function wireCheckin() {
   const e = CK.event(), app = $("#ck-app"), U = CK.ui;
   const cfg = CFG.get(e), cst = CFG.status(cfg), sqName = i => esc(cfg.squads[i] || e.squads[i] || "");
-  if (cfg.saved && cst.state !== "open") { app.innerHTML = `<div class="panel ck-closed"><h3>Check-in isn't open ${cst.state === "done" ? "any more" : "yet"}</h3><p class="meta">${cst.state === "off" ? `The Tour staff will open check-in at the center before the ${sqName(0)} squad.` : cst.state === "waiting" ? `Check-in for the ${sqName(cst.k)} squad opens at ${cst.at}.` : "Every squad has started bowling. See you at the next tournament!"}</p></div>`; return; }
+  if (cfg.saved && cst.state !== "open") { app.innerHTML = `<div class="panel ck-closed"><h3>Check-in isn't open ${cst.state === "done" ? "any more" : "yet"}</h3><p class="meta">${cst.state === "off" ? `The Tour staff will open check-in at the center before the ${sqName(0)} squad.` : cst.state === "waiting" ? `Check-in for the ${sqName(cst.k)} squad opens at ${cst.at}.` : "Every squad has started bowling. See you at the next tournament!"}</p></div>`;
+    // Staff open check-in on the Desk: this phone picks it up from the sheet (every 15 seconds) and shows the form without a reload.
+    clearInterval(CK._wait); CK._wait = setInterval(() => { if (!document.getElementById("ck-app") || !app.querySelector(".ck-closed")) return clearInterval(CK._wait); if (CFG.status(CFG.get(e)).state === "open") { clearInterval(CK._wait); wireCheckin(); } }, 3000);
+    return; }
   const openSq = cfg.saved ? cst.k : null; // null: setup never saved, any squad (demo)
   const go = (step, extra = {}) => { Object.assign(U, { step }, extra); draw(); window.scrollTo(0, $(".ck-head").offsetTop); };
   const draw = () => {
