@@ -1570,9 +1570,9 @@ const SHEET = {
     }).catch(() => {});
   },
   // Desk, check-in, scores, standings and TV keep the next (and last) tournament's check-ins and scores in step.
-  startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!(v === "tv" || SHEET.ready()) || document.hidden) return;
-      if (!["desk", "checkin", "scores", "standings", "live", "tv", "bowlers", "data"].includes(v)) return;
-      [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x, v === "tv")); };
+  startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!SHEET.ready() || document.hidden) return;
+      if (!["desk", "checkin", "scores", "standings", "live", "bowlers", "data"].includes(v)) return; // the TV reads the sheet itself (TV.pull)
+      [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x)); };
     SHEET._day = setInterval(tick, 15000); window.addEventListener("hashchange", tick); tick(); },
   // Setup panel: connect this device to the sheet with the staff key (until staff sign-in carries it for us).
   drawBox() {
@@ -4262,8 +4262,8 @@ function wireDesk() {
 }
 /* ---- Live standings (#live public, #standings staff) and TV display (#tv) ---- */
 const LIVE = { sq: null, tvTimer: 0, tvScroll: 0 };
-function liveRows(e, sq) {
-  const ng = SC.games(e), rows = SC.board(e, sq);
+function liveRows(e, sq, given) {
+  const ng = SC.games(e), rows = given || SC.board(e, sq);
   // Each game is shown with handicap and bonus pins added (score + handicap + bonus), so the counted games add up to Total.
   const games = r => Array.from({ length: ng }, (_, i) => { const v = r.arr[i]; return `<td class="g num${r.drop.includes(i) ? " drop" : ""}">${typeof v === "number" ? `${v + r.b.hcp}<small>${v}</small>` : "–"}</td>`; }).join("");
   return { ng, rows, head: `<tr><th>#</th><th>Bowler</th>${Array.from({ length: ng }, (_, i) => `<th class="g">G${i + 1}</th>`).join("")}<th class="lv-scr">Scratch</th><th class="lv-scr">Hdcp</th><th class="lv-scr">Bonus</th><th>Total</th></tr>`,
@@ -4290,6 +4290,27 @@ function wireLive() {
   draw(); clearInterval(LIVE.t); LIVE.t = setInterval(() => { if (!draw()) clearInterval(LIVE.t); }, 15000);
   LIVE.redraw = draw;
 }
+// The TV reads scores ONLY from the sheet's Scores tab (never this browser's saved copy), every 12 seconds.
+// Handicap and bonus pins come from the sheet too (Members, else that day's Check-ins row), same as Standings.
+const TV = { data: null, at: 0, err: false, busy: false };
+TV.pull = e => { if (TV.busy) return Promise.resolve(); TV.busy = true;
+  return fetch(SHEET.URL + "?tabs=Scores,Check-ins,Settings&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
+    if (!j || !j.ok) throw 0; TV.data = j.data; TV.at = Date.now(); TV.err = false;
+    const r = (j.data.Settings || []).find(x => x.Setting === FIN.DEMO_SET), on = !!(r && /^(yes|1|true|on)$/i.test(String(r.Value)));
+    if (on !== FIN.demo() && !SHEET.get(SHEET.QUEUE, []).some(x => x.action === "saveSettings")) FIN.setDemo(on, true);
+  }).catch(() => { TV.err = true; }).finally(() => { TV.busy = false; }); };
+TV.rows = e => {
+  const ng = SC.games(e), mem = SHEET.members(), cks = ((TV.data || {})["Check-ins"] || []).map(SHEET.ckIn), rows = [];
+  ((TV.data || {}).Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1), num = String(x["Member #"] || "").trim();
+    const arr = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null || isNaN(+g) ? null : +g).slice(0, ng);
+    const c = SC.counted(arr, ng); if (!c.n) return;
+    const ck = cks.find(r => r.member === num && r.squad === sq), nm = String(x.Bowler || "").trim();
+    const m = (num && mem.find(r => r.member === num)) || ck || { member: num, first: nm, last: "", avg: 0 };
+    const b = SC.entry(x["Entry id"] || ("ck-" + num), +x.Lane || null, m); if (nm) b.name = nm;
+    rows.push({ b, sq, arr, scr: c.sum, hc: b.hc * c.n, bo: b.bo * c.n, hd: c.sum + b.hcp * c.n, n: c.n, drop: c.drop }); });
+  rows.sort((x, y) => y.hd - x.hd || y.n - x.n || x.b.name.localeCompare(y.b.name));
+  const seen = new Set(); return rows.filter(r => { const k = r.b.member || r.b.name; if (seen.has(k)) return false; seen.add(k); return true; });
+};
 function wireTV() {
   const e = SC.event();
   $("#tv-where").textContent = `${e.center} · ${e.city} · ${longDate(e.date)}`;
@@ -4298,7 +4319,8 @@ function wireTV() {
     $("#tv-clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     // Same rule as Standings: the public sees live standings only on tournament day (or in Demo mode). A staff device
     // (signed in, or PIN) always sees the current tournament's board, just like staff Standings, so "Show on a TV" works any day.
-    $("#tv-sync").textContent = SHEET.dayAt ? "Scores from the sheet at " + new Date(SHEET.dayAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }) : "Not reading the sheet yet";
+    const tt = TV.at && new Date(TV.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    $("#tv-sync").textContent = TV.err ? (tt ? `Can't reach the sheet · last read ${tt}` : "Can't reach the sheet") : tt ? "Scores from the sheet at " + tt : "Reading the sheet…";
     const st0 = FIN.state(e), preview = st0 === "off" && STAFF.ok(), st = preview ? (FIN.get(e.date) ? "final" : "live") : st0;
     if (st !== "live") {
       const c = st === "final" ? FIN.get(e.date) : HIST.latest(), nx = nextEvent;
@@ -4309,17 +4331,17 @@ function wireTV() {
       return true;
     }
     $("#tv-where").textContent = `${e.center} · ${e.city} · ${longDate(e.date)}${FIN.isDay(e) ? "" : preview ? " · Staff preview" : " · Demo"}`; $("#tv-title").textContent = "9-Tap Tour · Live standings";
-    const { rows, html, head } = liveRows(e, null);
+    const { rows, html, head } = liveRows(e, null, TV.rows(e));
     // The header and top 5 sit in their own solid block that never moves; only the rest of the list scrolls below it.
     const trs = html.split("</tr>").filter(x => x.trim()).map(x => x + "</tr>");
     const cols = `<colgroup><col style="width:5vw"><col>${"<col style=\"width:7vw\">".repeat(SC.games(e))}<col style="width:9vw"><col style="width:8vw"><col style="width:8vw"><col style="width:9vw"></colgroup>`;
     $("#tv-top").innerHTML = rows.length ? `<table class="tv-board">${cols}<thead>${head}</thead><tbody>${trs.slice(0, 5).join("")}</tbody></table>` : "";
-    $("#tv-body").innerHTML = !rows.length ? `<p class="tv-empty">Standings appear here as soon as the first games are in.</p>` : trs.length > 5 ? `<table class="tv-board">${cols}<tbody>${trs.slice(5).join("")}</tbody></table>` : "";
+    $("#tv-body").innerHTML = !rows.length ? `<p class="tv-empty">${TV.at ? "Standings appear here as soon as the first games are in." : TV.err ? "Can't reach the scores right now. Trying again…" : "Loading scores…"}</p>` : trs.length > 5 ? `<table class="tv-board">${cols}<tbody>${trs.slice(5).join("")}</tbody></table>` : "";
     $("#tv-clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     return true;
   };
-  draw(); LIVE.redraw = draw;
-  clearInterval(LIVE.tvTimer); LIVE.tvTimer = setInterval(() => { if (!draw()) clearInterval(LIVE.tvTimer); }, 10000);
+  draw(); LIVE.redraw = draw; TV.pull(e).then(draw);
+  clearInterval(LIVE.tvTimer); LIVE.tvTimer = setInterval(() => { if (!$("#tv")) return clearInterval(LIVE.tvTimer); TV.pull(e).then(draw); }, 12000);
   // Slow auto-scroll when the list is longer than the screen: pause at the top, scroll down, pause, jump back.
   cancelAnimationFrame(LIVE.tvScroll);
   let phase = "top", t0 = performance.now(), last = t0;
