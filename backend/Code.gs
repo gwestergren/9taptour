@@ -300,7 +300,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28k';
+const FIX_VER = 'fix-2026-11-28l';
 function runFixes() {
   let lock = null;
   try {
@@ -308,7 +308,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -393,7 +393,7 @@ function fixMembers() {
 function rawKey(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim(); }
 function nameKey(n) { const k = rawKey(n); return SAME_PERSON[k] || k; }
 // Different spellings Greg confirmed are one person (name key -> the key of the name to keep).
-const SAME_PERSON = { 'jay panette': 'jay pannette', 'david pettengill sr': 'david pettengill', 'jr sabado': 'librado sabado' };
+const SAME_PERSON = { 'jay panette': 'jay pannette', 'david pettengill sr': 'david pettengill', 'jr sabado': 'librado sabado', 'bill hunter': 'william hunter', 'andrew darr': 'andy darr', 'keliikuewa kalimamarion': 'lii kalimamarion', 'leroy cofield': 'lc cofield', 'robert anderson': 'bob anderson' };
 // Member photos live in Greg's Drive folder 9taptour/images/members (copied there Nov 27), one per bowler, named
 // <first-last>.jpg (a member # is added on the end if two members share a name). Photo links that still point
 // at the website's img/ folder are switched to the Drive file.
@@ -713,7 +713,7 @@ const PAYOUTS = {
 // Greg (Nov 28): "David Pettengill Sr" on the payout sheet is David Pettengill; "Librado Sabado" is the member on file as "Jr. Sabado",
 // whose row (and name on every tab) becomes Librado Sabado.
 const PAYOUT_ASK = [];
-function renameEverywhere(from, to, first, last) {
+function renameEverywhere(from, to, first, last, nick) {
   const ss = SpreadsheetApp.getActive();
   ss.getSheets().forEach(ts => { if (ts.getLastRow() < 2) return; const h = dataHeaders(ts);
     h.forEach((col, c) => { if (!/^(Bowler|Winner|Full name)$/.test(col)) return;
@@ -721,7 +721,8 @@ function renameEverywhere(from, to, first, last) {
       v.forEach(x => { if (rawKey(x[0]) === rawKey(from)) { x[0] = to; ch = true; } }); if (ch) r.setValues(v); });
     if (ts.getName() === 'Members') { const fi = h.indexOf('First name'), li = h.indexOf('Last name'), fu = h.indexOf('Full name'); if (fi < 0 || li < 0 || fu < 0) return;
       const v = ts.getRange(2, 1, ts.getLastRow() - 1, h.length).getValues();
-      const ni = h.indexOf('Nickname'), nick = String(from).replace(/\s*sabado$/i, '').trim(); // "Jr." -> his nickname "Jr" (Greg)
+      const ni = h.indexOf('Nickname');
+      if (!first) return;
       v.forEach((x, i) => { if (x[fu] === to) { ts.getRange(i + 2, fi + 1).setValue(first); ts.getRange(i + 2, li + 1).setValue(last);
         if (ni >= 0 && nick) { const cur = String(x[ni] || '').split(/\s*,\s*/).filter(Boolean), n2 = nick.replace(/\.$/, ''); if (!cur.some(c => rawKey(c) === rawKey(n2))) ts.getRange(i + 2, ni + 1).setValue(cur.concat(n2).join(', ')); } } }); } });
 }
@@ -741,7 +742,7 @@ function fixPayouts() {
     const parts = n.split(/\s+/), sfx = /^(jr|sr|ii|iii|iv)\.?$/i.test(parts[parts.length - 1]) && parts.length > 2 ? 2 : 1;
     add.push({ 'First name': parts.slice(0, parts.length - sfx).join(' '), 'Last name': parts.slice(parts.length - sfx).join(' '), 'Full name': n }); }));
   if (add.length) { appendRows('Members', add); sortMembers(ms); }
-  renameEverywhere('Jr. Sabado', 'Librado Sabado', 'Librado', 'Sabado');
+  renameEverywhere('Jr. Sabado', 'Librado Sabado', 'Librado', 'Sabado', 'Jr'); // he goes by Jr (Greg)
   dedupeMembers(ms); sortMembers(ms);
   P.setProperty('payouts1', '1');
 }
@@ -783,6 +784,27 @@ function fixHeaders() {
   const P = PropertiesService.getScriptProperties(); if (P.getProperty('hdrFmt1')) return;
   SpreadsheetApp.getActive().getSheets().forEach(styleHeader);
   P.setProperty('hdrFmt1', '1');
+}
+// Members columns in Greg's order (MEM_ORDER), every time a column is out of place (Hdcp was added at the far right on Nov 28).
+function fixMemberOrder() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Members'); if (!s) return;
+  MEM_ORDER.forEach((k, i) => { const at = headers(s).indexOf(k); if (at >= 0 && at !== i) s.moveColumns(s.getRange(1, at + 1, s.getMaxRows(), 1), i + 1); });
+}
+// Second QC pass (Nov 28): other tabs use the Members spelling, and real bowlers named on Results / BOTY get a Members row (name only).
+// Greg confirmed same person (Nov 28): the other tabs take the Members spelling, and the other first name goes in that member's Nickname.
+// [name on other tabs, Members name, Members first, Members last, nickname to add]
+const RENAME2 = [['Bill Hunter', 'William Hunter'], ['Andrew Darr', 'Andy Darr', 'Andy', 'Darr', 'Andrew'], ['Keliikuewa Kalima-Marion', "Li'i Kalima-Marion", "Li'i", 'Kalima-Marion', 'Keliikuewa'],
+  ['Leroy Cofield', 'LC Cofield', 'LC', 'Cofield', 'Leroy'], ['Robert Anderson', 'Bob Anderson', 'Bob', 'Anderson', 'Robert']];
+const NAMES2_HOLD = [];
+function fixNames2() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('names2')) return;
+  RENAME2.forEach(a => renameEverywhere.apply(null, a));
+  const ms = sheet('Members'), M = readTab('Members'), known = new Set(M.map(r => nameKey(r['Full name']))), add = [];
+  ['Results', 'Jackpot Winners', 'BOTY'].forEach(t => readTab(t).forEach(r => { const n = String(r['Bowler'] || '').trim(), k = nameKey(n); if (!n || known.has(k) || NAMES2_HOLD.indexOf(n) >= 0) return; known.add(k);
+    const parts = n.split(/\s+/), sfx = /^(jr|sr|ii|iii|iv)\.?$/i.test(parts[parts.length - 1]) && parts.length > 2 ? 2 : 1;
+    add.push({ 'First name': parts.slice(0, parts.length - sfx).join(' '), 'Last name': parts.slice(parts.length - sfx).join(' '), 'Full name': n }); }));
+  if (add.length) { appendRows('Members', add); sortMembers(ms); }
+  P.setProperty('names2', '1');
 }
 // The Read me tab describes every tab as it is now.
 const README = [
