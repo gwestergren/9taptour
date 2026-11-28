@@ -17,7 +17,7 @@
  */
 
 const PUBLIC_TABS = ['Tournaments', 'Results', 'Members', 'Jackpot Winners', 'Pots', 'BOTY', 'Recaps', 'Venues', 'Check-ins', 'Scores', 'Settings', 'Schedule'];
-const PRIVATE_COLS = ['Phone', 'Email'];           // never sent out by doGet
+const PRIVATE_COLS = ['Phone', 'Email'], PRIVATE_TABS = ['Members', 'Check-ins']; // a bowler's phone and email never leave the sheet (a venue's phone is public)
 // Old JSON copy columns (removed Nov 28: every value now has its own column, and the site rebuilds the setup from them).
 const SETUP_JSON = 'Setup (site data)', VENUE_JSON = 'Format (site data)';
 // Members tab (Greg, Nov 28): columns Member #, First name, Nickname, Last name, Full name, Average, Hdcp, Bonus pins, then the rest.
@@ -158,14 +158,17 @@ const ACTIONS = {
   // Staff Setup for one tournament day. b.setup is the site's Setup object.
   saveSetup(b) {
     const s = b.setup || {};
+    // Each value has one home (Greg, Nov 28): where and when -> Schedule; lanes and fill -> Venues; fees, check-in minutes -> Settings;
+    // only what belongs to this one day goes on its Tournaments row.
+    const sch = { 'Date': b.date };
+    if (b.center) { sch['Venue'] = b.center; if (b.city) sch['City'] = b.city; }
+    if ((s.squads || []).length) sch['Squad times'] = s.squads.join(', ');
+    if (Object.keys(sch).length > 1) upsert('Schedule', 'Date', b.date, sch);
     upsert('Tournaments', 'Date', b.date, {
-      'Date': b.date, 'Center': b.center, 'City': b.city,
-      'First lane': s.first, 'Last lane': s.last, 'Lane order': s.dir, 'Bowlers per lane': s.max,
-      'Max per lane when full': s.overflow ? s.overflowMax : '', 'Games bowled': s.games, 'Games that count': s.count,
-      'Squad times': (s.squads || []).join(', '), 'Check-in opens (min before squad)': s.openMins,
+      'Date': b.date, 'Games bowled': s.games, 'Games that count': s.count,
       'Check-in open': s.open ? 'Yes' : '', 'Closed squads': (s.closed || []).map(i => i + 1).join(', '),
       'Squads opened early': (s.forced || []).map(i => i + 1).join(', '), 'Lanes out of service': (s.down || []).join(', '), 'Setup confirmed at': b.confirmed ? (s.confirmedAt || new Date().toISOString()) : '',
-      'Entry fee': s.fee == null ? '' : s.fee, 'Re-entry fee': s.fee2 == null ? '' : s.fee2, 'How to fill': s.fill === 'spread' ? 'One per lane, then wrap' : 'Fill each lane first', 'Setup saved at': new Date().toISOString()
+      'Setup saved at': new Date().toISOString()
     });
     return {};
   },
@@ -175,8 +178,7 @@ const ACTIONS = {
       const f = v.fmt || {};
       upsert('Venues', 'Venue', v.name, {
         'Venue': v.name, 'City': v.city, 'Lanes (first)': f.first, 'Lanes (last)': f.last, 'Lane order': f.dir,
-        'Bowlers per lane': f.max, 'Max per lane when full': f.overflow ? f.overflowMax : '', 'Games bowled': f.games,
-        'Games that count': f.count, 'Usual squad times': (f.squads || []).join(', '), 'Check-in opens (min before squad)': f.openMins,
+        'Bowlers per lane': f.max, 'Max per lane when full': f.overflow ? f.overflowMax : '',
         'How to fill': f.fill === 'spread' ? 'One per lane, then wrap' : 'Fill each lane first'
       });
     });
@@ -219,22 +221,23 @@ const ACTIONS = {
   },
   // Staff change the pots on Setup. Adds a dated row; the "Current" formulas pick the newest one.
   savePots(b) {
-    appendRows('Pots', [{ 'Email sent': b.date || today(), 'For tournament': '', '9-Tap Jackpot': b.jackpot, 'Progressive Pot': b.progressive, 'Email subject': 'Set on the website by staff' }]);
+    appendRows('Pots', [{ 'Email sent': b.date || today(), 'For tournament': '', '9-Tap Jackpot': b.jackpot, 'Progressive Pot': b.progressive, 'Source': 'Set on the website by staff' }]);
     return {};
   },
   // Finalize day: the day's standings become Results rows, and the winner goes on the Tournaments row.
   finalize(b) {
     const r = b.result || {};
     replaceWhere('Results', x => x['Date'] === b.date, (r.rows || []).map(x => ({
-      'Date': b.date, 'Center': r.where, 'Place': String(x[0]), 'Bowler': x[1], 'Handicap': x[2], 'Bonus pins': x[3], 'Total': x[4], 'Prize': x[5], 'Source': 'Website (Finalize day)'
+      'Date': b.date, 'Place': String(x[0]), 'Bowler': x[1], 'Handicap': x[2], 'Bonus pins': x[3], 'Total': x[4], 'Prize': x[5], 'Source': 'Website (Finalize day)'
     })));
-    upsert('Tournaments', 'Date', b.date, { 'Date': b.date, 'Center': r.where, 'City': r.city, 'Winner': r.name, 'Winning total': r.total, '1st prize': r.won, 'Entries': r.entries, 'Total paid': r.paid, 'Cut (last cash)': r.lowCash, 'Source': 'Website (Finalize day)' });
+    // The winner is Results' 1st place row; the center is on Schedule. Tournaments keeps the day's totals.
+    upsert('Tournaments', 'Date', b.date, { 'Date': b.date, 'Entries': r.entries, 'Total paid': r.paid, 'Cut (last cash)': r.lowCash, 'Source': 'Website (Finalize day)' });
     return {};
   },
   // Staff undo a Finalize.
   reopen(b) {
     deleteWhere('Results', x => x['Date'] === b.date && x['Source'] === 'Website (Finalize day)');
-    upsert('Tournaments', 'Date', b.date, { 'Winner': '', 'Winning total': '', '1st prize': '', 'Entries': '', 'Total paid': '', 'Cut (last cash)': '' });
+    upsert('Tournaments', 'Date', b.date, { 'Entries': '', 'Total paid': '', 'Cut (last cash)': '' });
     return {};
   },
   // Lets the site check a staff key before it shows staff pages.
@@ -297,7 +300,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28i';
+const FIX_VER = 'fix-2026-11-28j';
 function runFixes() {
   let lock = null;
   try {
@@ -305,7 +308,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixHdcpFill].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixTextCols, fixPotsBox, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -484,35 +487,52 @@ function sortMembers(s) {
 }
 function sheet(name) { const s = SpreadsheetApp.getActive().getSheetByName(name); if (!s) throw new Error('No tab named ' + name); return s; }
 function headers(s) { return s.getRange(1, 1, 1, s.getLastColumn()).getValues()[0].map(String); }
+// A tab's data stops at its first blank header. Anything to the right (the Pots tab's "Current" box) is never read, sorted or written by row.
+function dataHeaders(s) { const h = headers(s), w = h.indexOf(''); return w < 0 ? h : h.slice(0, w); }
+// Plain-text format on the list and squad-time columns, so a new "3, 4" stays text.
+function textCols(s, h) { const n = Math.max(1, s.getMaxRows() - 1); h.forEach((k, i) => { if (TEXT_COL.test(k) || TIME_COL.test(k)) s.getRange(2, i + 1, n, 1).setNumberFormat('@'); }); }
 
 // Dates come out as yyyy-MM-dd; everything else as the cell shows it (numbers stay numbers).
 // Column kinds, by header: dates (M/D/YYYY), date-and-time stamps, and squad times kept as plain text.
 const DATE_COL = /^(Date|Tournament date|Email sent|For tournament|As of|Last used)$/, STAMP_COL = / at$/, TIME_COL = /^(Squad times?|Usual squad times)$/;
+// Lists of numbers ("3, 4"). Google Sheets turns a typed "3, 4" or "1, 2" into a date (March 4, January 2), so these columns are
+// kept as plain text, and a cell that did become a date is read back as the list it was (Nov 28: lanes 3-4 out of service came back as 3/4/2026).
+const TEXT_COL = /^(Closed squads|Squads opened early|Lanes out of service|Sample games|Bowl with)$/;
 function cellOut(v, k) {
+  if (v instanceof Date && k && TEXT_COL.test(k)) return (v.getMonth() + 1) + ', ' + v.getDate();
   if (v instanceof Date && k && STAMP_COL.test(k)) return v.toISOString();
   if (v instanceof Date) return v.getFullYear() < 1901 ? Utilities.formatDate(v, tz(), 'h:mm a') : Utilities.formatDate(v, tz(), 'yyyy-MM-dd'); // a time-only cell (squad time) has no real date
   return v;
 }
 function readTab(name) {
-  const s = sheet(name), h = headers(s), n = s.getLastRow() - 1;
+  const s = sheet(name), h = dataHeaders(s), n = s.getLastRow() - 1;
   if (n < 1) return [];
   const vals = s.getRange(2, 1, n, h.length).getValues();
   return vals.filter(r => r.some(v => v !== '' && v !== null)).map(r => {
     const o = {};
-    h.forEach((k, i) => { if (k && PRIVATE_COLS.indexOf(k) < 0) o[k] = cellOut(r[i], k); });
+    h.forEach((k, i) => { if (k && !(PRIVATE_TABS.indexOf(name) >= 0 && PRIVATE_COLS.indexOf(k) >= 0)) o[k] = cellOut(r[i], k); });
     return o;
   });
 }
 // Adds any header the site sends that the tab doesn't have yet (at the right end).
 // A few new columns can go right after a related one instead (none right now).
 const COL_AFTER = {};
+// Copies removed Nov 28 (Greg: one home for every value). A site or import that still sends them never puts them back.
+const NO_COLS = {
+  'Tournaments': ['Center', 'City', 'Event / note', 'Invite only', 'Squad times', 'First lane', 'Last lane', 'Lane order', 'Bowlers per lane', 'Max per lane when full',
+    'How to fill', 'Check-in opens (min before squad)', 'Entry fee', 'Re-entry fee', 'Winner', 'Winning total', '1st prize', 'Setup (site data)'],
+  'Venues': ['Games bowled', 'Games that count', 'Usual squad times', 'Check-in opens (min before squad)', 'Format (site data)'],
+  'Results': ['Center', 'Photo link'], 'Jackpot Winners': ['Center'], 'Recaps': ['Center', 'Entries', 'Total paid'], 'Pots': ['Email subject'],
+  'Members': ['Found in', 'City', 'Handicap override'], 'Check-ins': ['City', 'Hdcp from']
+};
 function ensureCols(s, keys) {
-  let add = keys.filter(k => k && headers(s).indexOf(k) < 0);
+  const no = NO_COLS[s.getName()] || [];
+  let add = keys.filter(k => k && no.indexOf(k) < 0 && headers(s).indexOf(k) < 0);
   add.filter(k => COL_AFTER[k]).forEach(k => { const at = headers(s).indexOf(COL_AFTER[k]); if (at < 0) return;
     s.insertColumnAfter(at + 1); s.getRange(1, at + 2).setValue(k).setFontWeight('bold'); add = add.filter(x => x !== k); });
-  const h = headers(s);
-  if (add.length) { s.getRange(1, h.length + 1, 1, add.length).setValues([add]).setFontWeight('bold'); }
-  return headers(s);
+  const h = dataHeaders(s);
+  if (add.length) { if (h.length < headers(s).length) s.insertColumnsAfter(h.length, add.length); s.getRange(1, h.length + 1, 1, add.length).setValues([add]).setFontWeight('bold'); textCols(s, dataHeaders(s)); }
+  return dataHeaders(s);
 }
 function toRow(h, o, old) {
   return h.map((k, i) => {
@@ -527,25 +547,34 @@ function toRow(h, o, old) {
 function appendRows(name, objs) {
   if (!objs.length) return;
   const s = sheet(name), h = ensureCols(s, Object.keys(Object.assign({}, ...objs)));
-  const at = s.getLastRow() + 1;
+  const at = lastDataRow(s, h.length) + 1;
+  if (at + objs.length - 1 > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), at + objs.length - 1 - s.getMaxRows());
+  h.forEach((k, i) => { if (TEXT_COL.test(k) || TIME_COL.test(k)) s.getRange(at, i + 1, objs.length, 1).setNumberFormat('@'); });
   s.getRange(at, 1, objs.length, h.length).setValues(objs.map(o => toRow(h, o)));
+  // Formula columns (Members: Titles / Top finishes on record; Venues: Tournaments on record / Last used) carry on into new rows.
+  if (at > 2) { const f = s.getRange(at - 1, 1, 1, h.length).getFormulasR1C1()[0];
+    f.forEach((x, i) => { if (x && !(h[i] in objs[0])) s.getRange(at, i + 1, objs.length, 1).setFormulaR1C1(x); }); }
   // New rows go at the bottom; sort only when one is older than the row above it (a past or in-between date).
   const k = (DATE_SORT[name] || [])[0], c = h.indexOf(k);
   if (c >= 0 && at > 2) { const prev = cellOut(s.getRange(at - 1, c + 1).getValues()[0][0], k); if (objs.some(o => String(o[k] || '') < String(prev || ''))) sortTab(name); }
 }
+// Last row with data in the tab's own columns (a box to the right, like Pots' "Current", doesn't count).
+function lastDataRow(s, w) { const n = s.getLastRow(); if (n < 2) return 1; const v = s.getRange(2, 1, n - 1, w).getValues();
+  for (let i = v.length - 1; i >= 0; i--) if (v[i].some(x => x !== '' && x !== null)) return i + 2; return 1; }
 function sortTab(name) {
   const s = SpreadsheetApp.getActive().getSheetByName(name); if (!s || !DATE_SORT[name]) return;
-  const h = headers(s), n = s.getLastRow() - 1, by = DATE_SORT[name].map(k => h.indexOf(k)).filter(i => i >= 0);
+  const h = dataHeaders(s), n = lastDataRow(s, h.length) - 1, by = DATE_SORT[name].map(k => h.indexOf(k)).filter(i => i >= 0);
   if (n > 1 && by.length) s.getRange(2, 1, n, h.length).sort(by.map(i => ({ column: i + 1, ascending: true })));
 }
 // Rows whose formulas must survive (Members, Venues) are only ever updated column by column, never rewritten whole.
 function upsert(name, keyCol, keyVal, obj) {
   obj = Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined)); // leave cells the site didn't send alone
-  const s = sheet(name), h = ensureCols(s, Object.keys(obj)), kc = h.indexOf(keyCol), n = s.getLastRow() - 1;
+  const s = sheet(name), h = ensureCols(s, Object.keys(obj)), kc = h.indexOf(keyCol), n = lastDataRow(s, h.length) - 1;
   const keys = n > 0 ? s.getRange(2, kc + 1, n, 1).getValues().map(r => cellOut(r[0])) : [];
   const i = keys.findIndex(k => String(k) === String(keyVal));
   if (i < 0) { appendRows(name, [Object.assign({ [keyCol]: keyVal }, obj)]); return; }
-  Object.keys(obj).forEach(k => { const c = h.indexOf(k); if (c >= 0) s.getRange(i + 2, c + 1).setValue(toRow([k], { [k]: obj[k] })[0]); });
+  Object.keys(obj).forEach(k => { const c = h.indexOf(k); if (c < 0) return; const cell = s.getRange(i + 2, c + 1);
+    if (TEXT_COL.test(k) || TIME_COL.test(k)) cell.setNumberFormat('@'); cell.setValue(toRow([k], { [k]: obj[k] })[0]); });
 }
 function deleteWhere(name, test) {
   const s = sheet(name), rows = readTabRaw(s);
@@ -553,7 +582,7 @@ function deleteWhere(name, test) {
 }
 function replaceWhere(name, test, objs) { deleteWhere(name, test); appendRows(name, objs); }
 function readTabRaw(s) {
-  const h = headers(s), n = s.getLastRow() - 1;
+  const h = dataHeaders(s), n = s.getLastRow() - 1;
   if (n < 1) return [];
   return s.getRange(2, 1, n, h.length).getValues().map(r => { const o = {}; h.forEach((k, i) => o[k] = cellOut(r[i], k)); return o; });
 }
@@ -605,5 +634,119 @@ function onEdit(e) {
     const H = hcpRule(), avgs = s.getRange(r1, a, nr, 1).getValues();
     s.getRange(r1, out, nr, 1).setValues(avgs.map(([v]) => [hcpOf(v, H)]));
   } catch (err) { console.error('onEdit: ' + err); }
+}
+/* ---------- Nov 28 sheet QC (Greg: every value in one place, each page reading the right tab) ---------- */
+function delCols(name, cols) {
+  const s = SpreadsheetApp.getActive().getSheetByName(name); if (!s || s.getLastColumn() < 1) return;
+  cols.forEach(c => { const i = headers(s).indexOf(c); if (i >= 0) s.deleteColumn(i + 1); });
+}
+// Reads a tab's data block as a values array, lets f change it in place, writes it back in one go (no formulas in these tabs' data).
+function editBlock(name, f) {
+  const s = SpreadsheetApp.getActive().getSheetByName(name); if (!s) return;
+  const h = dataHeaders(s), n = lastDataRow(s, h.length) - 1; if (n < 1) return f(h, []);
+  const rg = s.getRange(2, 1, n, h.length), v = rg.getValues(), before = JSON.stringify(v);
+  f(h, v); if (JSON.stringify(v) !== before) rg.setValues(v);
+}
+const blankV = x => x === '' || x == null;
+const isoV = x => x instanceof Date ? Utilities.formatDate(x, tz(), 'yyyy-MM-dd') : String(x || '').slice(0, 10);
+// One-time: values that were on two tabs move to their one home, then the copies go (Greg approved Nov 28).
+function fixOneHome() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('oneHome1')) return;
+  const ss = SpreadsheetApp.getActive(), T = ss.getSheetByName('Tournaments') ? readTab('Tournaments') : [];
+  // 1. Schedule gets every date, center, city, squad times, note and invite from Tournaments it doesn't have yet.
+  if (ss.getSheetByName('Schedule') && T.length && 'Center' in T[0]) {
+    const map = { 'Venue': 'Center', 'City': 'City', 'Squad times': 'Squad times', 'Event / note': 'Event / note', 'Invite only': 'Invite only' }, seen = new Set();
+    editBlock('Schedule', (h, v) => { const di = h.indexOf('Date');
+      v.forEach(r => { const d = isoV(r[di]), t = T.find(x => x['Date'] === d); seen.add(d); if (!t) return;
+        Object.keys(map).forEach(k => { const c = h.indexOf(k); if (c >= 0 && blankV(r[c]) && !blankV(t[map[k]])) r[c] = String(t[map[k]]); }); }); });
+    const add = T.filter(t => t['Date'] && !seen.has(t['Date'])).map(t => ({ 'Date': t['Date'], 'Venue': t['Center'] || '', 'City': t['City'] || '', 'Squad times': t['Squad times'] || '', 'Event / note': t['Event / note'] || '', 'Invite only': t['Invite only'] || '' }));
+    if (add.length) { appendRows('Schedule', add); sortTab('Schedule'); }
+  }
+  // 2. Results' 1st place row holds the winner, winning total and 1st prize.
+  if (T.length && 'Winner' in T[0]) {
+    const add = [];
+    editBlock('Results', (h, v) => { const di = h.indexOf('Date'), pi = h.indexOf('Place'), ti = h.indexOf('Total'), zi = h.indexOf('Prize');
+      T.filter(t => t['Winner']).forEach(t => { const r = v.find(x => isoV(x[di]) === t['Date'] && String(x[pi]) === '1');
+        if (!r) { add.push({ 'Date': t['Date'], 'Place': '1', 'Bowler': t['Winner'], 'Total': t['Winning total'], 'Prize': t['1st prize'], 'Source': t['Source'] || '' }); return; }
+        if (blankV(r[ti]) && !blankV(t['Winning total'])) r[ti] = t['Winning total']; if (blankV(r[zi]) && !blankV(t['1st prize'])) r[zi] = t['1st prize']; }); });
+    if (add.length) appendRows('Results', add);
+  }
+  // 3. Tournaments holds entries and total paid (Recaps had copies).
+  if (ss.getSheetByName('Recaps')) { const R = readTab('Recaps');
+    editBlock('Tournaments', (h, v) => { const di = h.indexOf('Date'), ei = h.indexOf('Entries'), pi = h.indexOf('Total paid');
+      v.forEach(r => { const x = R.find(y => y['Tournament date'] === isoV(r[di])); if (!x) return;
+        if (ei >= 0 && blankV(r[ei]) && !blankV(x['Entries'])) r[ei] = x['Entries']; if (pi >= 0 && blankV(r[pi]) && !blankV(x['Total paid'])) r[pi] = x['Total paid']; }); }); }
+  // 4. Members' Photo link is the one photo link (one photo per bowler).
+  if (ss.getSheetByName('Results') && headers(sheet('Results')).indexOf('Photo link') >= 0) { const R = readTab('Results'), ms = sheet('Members'), mh = headers(ms), fu = mh.indexOf('Full name'), pc = mh.indexOf('Photo link');
+    if (fu >= 0 && pc >= 0 && ms.getLastRow() > 1) { const rg = ms.getRange(2, pc + 1, ms.getLastRow() - 1, 1), pv = rg.getValues(), names = ms.getRange(2, fu + 1, ms.getLastRow() - 1, 1).getValues(); let ch = false;
+      names.forEach(([n], i) => { if (!blankV(pv[i][0])) return; const x = R.find(r => r['Photo link'] && nameKey(r['Bowler']) === nameKey(n)); if (x) { pv[i][0] = x['Photo link']; ch = true; } });
+      if (ch) rg.setValues(pv);
+      // A champion with a photo but no Members row yet gets one (real name and photo only), so the photo isn't lost.
+      const have = new Set(names.map(([n]) => nameKey(n))), add = [];
+      R.filter(r => r['Photo link'] && r['Bowler']).forEach(r => { const k = nameKey(r['Bowler']); if (have.has(k)) return; have.add(k);
+        const parts = String(r['Bowler']).trim().split(/\s+/), sfx = /^(jr|sr|ii|iii)\.?$/i.test(parts[parts.length - 1]) && parts.length > 2 ? 2 : 1;
+        add.push({ 'First name': parts.slice(0, parts.length - sfx).join(' '), 'Last name': parts.slice(parts.length - sfx).join(' '), 'Full name': String(r['Bowler']).trim(), 'Photo link': r['Photo link'] }); });
+      if (add.length) { appendRows('Members', add); sortMembers(ms); }
+      drivePhotos(ms); } }
+  // 5. Pots: "Email subject" (the subject is on Recaps) becomes "Source": Tour email, or set by staff.
+  { const s = ss.getSheetByName('Pots'); const c = s ? headers(s).indexOf('Email subject') : -1;
+    if (c >= 0) { const n = lastDataRow(s, dataHeaders(s).length) - 1; if (n > 0) { const rg = s.getRange(2, c + 1, n, 1); rg.setValues(rg.getValues().map(([x]) => [blankV(x) ? '' : /website/i.test(x) ? 'Set on the website by staff' : 'Tour email'])); }
+      s.getRange(1, c + 1).setValue('Source'); } }
+  // 6. Venues: the record formulas count the Schedule tab (Tournaments no longer has the center); the made-up test venue goes.
+  { const s = ss.getSheetByName('Venues'); if (s && s.getLastRow() > 1) { const h = headers(s), n = s.getLastRow() - 1;
+    const tc = h.indexOf('Tournaments on record'), lc = h.indexOf('Last used');
+    if (tc >= 0) s.getRange(2, tc + 1, n, 1).setFormulaR1C1('=IF(R[0]C1="","",COUNTIF(Schedule!C2,R[0]C1))');
+    if (lc >= 0) { s.getRange(2, lc + 1, n, 1).setFormulaR1C1('=IF(R[0]C1="","",IFERROR(1/(1/MAXIFS(Schedule!C1,Schedule!C2,R[0]C1)),""))').setNumberFormat('M/d/yyyy'); }
+    deleteWhere('Venues', r => /^test/i.test(String(r['Venue'] || ''))); } }
+  // 7. Settings: the old handicap rows repeat the "Handicap: ..." rows the site and script use.
+  if (ss.getSheetByName('Settings')) deleteWhere('Settings', r => ['Handicap basis', 'Handicap percent', 'Lowest average for handicap'].indexOf(String(r['Setting'])) >= 0);
+  // 8. The copies go.
+  Object.keys(NO_COLS).forEach(t => delCols(t, NO_COLS[t]));
+  P.setProperty('oneHome1', '1');
+}
+// Lists of numbers that Sheets had turned into dates go back to "3, 4"; the columns become plain text.
+function fixTextCols() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('textCols1')) return;
+  SpreadsheetApp.getActive().getSheets().forEach(s => { if (s.getLastColumn() < 1) return; const h = dataHeaders(s), n = s.getLastRow() - 1;
+    textCols(s, h); if (n < 1) return;
+    h.forEach((k, i) => { if (!TEXT_COL.test(k)) return; const rg = s.getRange(2, i + 1, n, 1), v = rg.getValues(); let ch = false;
+      v.forEach(r => { if (r[0] instanceof Date) { r[0] = cellOut(r[0], k); ch = true; } }); if (ch) rg.setValues(v); }); });
+  P.setProperty('textCols1', '1');
+}
+// Pots: the "Current" box sits at the top right, outside the data (sorting the data no longer moves it), with formulas over the whole list.
+function fixPotsBox() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('potsBox1')) return;
+  const s = SpreadsheetApp.getActive().getSheetByName('Pots'); if (!s) return;
+  const w = dataHeaders(s).length, at = w + 2, h = headers(s);
+  if (h.length > w) s.getRange(1, w + 1, s.getMaxRows(), h.length - w).clearContent();
+  const L = c => String.fromCharCode(64 + c), D = L(1), J = L(dataHeaders(s).indexOf('9-Tap Jackpot') + 1), G = L(dataHeaders(s).indexOf('Progressive Pot') + 1);
+  const newest = col => `=IFERROR(INDEX(FILTER(${col}2:${col},${D}2:${D}=MAX(FILTER(${D}2:${D},${J}2:${J}>=100)),${J}2:${J}>=100),COUNTIFS(${D}2:${D},MAX(FILTER(${D}2:${D},${J}2:${J}>=100)),${J}2:${J},">=100")),"")`;
+  s.getRange(1, at, 6, 2).setValues([['Current', 'Amount'], ['9-Tap Jackpot', newest(J)], ['Progressive Pot', newest(G)], ['Jackpot record', `=MAX(${J}2:${J})`],
+    ['As of', `=MAX(FILTER(${D}2:${D},${J}2:${J}>=100))`], ['How it works', 'Newest row wins (the website does the same). Staff change the pots on Setup, which adds a row.']]);
+  s.getRange(1, at, 1, 2).setFontWeight('bold'); s.getRange(2, at + 1, 3, 1).setNumberFormat('$#,##0'); s.getRange(5, at + 1).setNumberFormat('M/d/yyyy');
+  P.setProperty('potsBox1', '1');
+}
+// The Read me tab describes every tab as it is now.
+const README = [
+  ['Tab', 'What it holds', 'Website pages that use it'],
+  ['Schedule', 'One row per tournament date: date, center, city, squad times, event note, invite only. The only place these live.', 'Home (next tournament), Schedule, Setup squad times, every page that names a center. Staff add or change upcoming dates on Setup.'],
+  ['Tournaments', 'One row per date for that day only: entries, total paid, cut, games bowled / that count, check-in open, closed squads, squads opened early, lanes out of service, setup saved / confirmed. The center is on Schedule; the winner is the 1st place row on Results.', 'Desk and phones (check-in open, closed squads), Results totals. Written by Setup, the Desk and Finalize day.'],
+  ['Results', 'Finishing places: date, place, bowler, total, handicap, bonus pins, prize.', 'Results, Wall of Champions, home champion, search. Finalize day adds the day\'s rows.'],
+  ['Members', 'One row per bowler. Hdcp is always worked out from Average with the Settings formula (never typed). Photo link is the bowler\'s one photo. Phone and Email never leave this sheet.', 'Desk, check-in, Bowlers, Standings, TV.'],
+  ['Jackpot Winners', 'Front-3/4/5, Golden Shot (Front-6), 9-Tap Jackpot (Front-7), Middle-7/8 and Progressive payouts.', 'Results > Jackpot Winners.'],
+  ['Pots', 'One row per Tour email or staff change: 9-Tap Jackpot and Progressive Pot. The newest row is current; the box at the right shows it (formulas).', 'Home page pots, flyer. Setup > Tournament adds a row.'],
+  ['BOTY', 'Bowler of the Year standings by season, with the date they are as of.', 'Bowler of the Year.'],
+  ['Recaps', 'Subject and story of each Tour email recap.', 'Results (champion story), home champion card.'],
+  ['Venues', 'Bowling centers: address, phone, lanes, lane order, bowlers per lane, max when full, how to fill. Tournaments on record and Last used are formulas over Schedule.', 'Schedule (address, phone), Setup > Venues.'],
+  ['Check-ins', 'Filled by the website on tournament day. Name, average and bonus pins are copied on purpose: they record what was true that day.', 'Desk, phones, Scores, Standings, TV.'],
+  ['Scores', 'Filled by the website as rovers enter scores.', 'Scores, Standings, TV (reads only this tab).'],
+  ['Settings', 'Tour-wide values: entry fees, check-in minutes, handicap formula, dues, website, demo mode.', 'Setup > Tour, every handicap.'],
+  ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Nov 28, 2026.', '']
+];
+function fixReadme() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme2')) return;
+  const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
+  s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); s.getRange(1, 1, 1, 3).setFontWeight('bold');
+  P.setProperty('readme2', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }

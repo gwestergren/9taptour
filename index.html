@@ -1399,7 +1399,7 @@ const SHEET = {
   key() { try { return localStorage.getItem(SHEET.KEYK) || ""; } catch (_) { return ""; } },
   setKey(v) { try { v ? localStorage.setItem(SHEET.KEYK, v) : localStorage.removeItem(SHEET.KEYK); } catch (_) {} },
   iso(d) { return /^\d{4}-\d\d-\d\d/.test(d || "") ? String(d).slice(0, 10) : ""; },
-  // Upcoming schedule from the Schedule tab (older sheets: Tournaments): rows from the last 6 weeks on that have squad times.
+  // Upcoming schedule from the Schedule tab (the one home of date, center, city, squad times, note, invite; older sheets: Tournaments): rows from the last 6 weeks on that have squad times.
   events(data) {
     const T = (data.Schedule && data.Schedule.length ? data.Schedule : data.Tournaments || []).map(r => r.Venue && !r.Center ? Object.assign({ Center: r.Venue }, r) : r), V = data.Venues || [], from = new Date(Date.now() - 42 * 86400000).toISOString().slice(0, 10);
     const ev = T.filter(r => SHEET.iso(r.Date) >= from && String(r["Squad times"] || "").trim()).map(r => {
@@ -1415,13 +1415,14 @@ const SHEET = {
   apply(data, first) {
     const ev = SHEET.events(data); if (ev && first) DATA.events = ev;
     // Newest date wins; on the same date the lower row (added later) wins, wherever rows sit in the tab.
-    const P = (data.Pots || []).map((r, i) => [r, i]).filter(([r]) => SHEET.iso(r["Email sent"]) && +r["9-Tap Jackpot"] >= 100) // a jackpot under $100 is a typo (it never resets that low), so skip that row.sort((a, b) => SHEET.iso(b[0]["Email sent"]).localeCompare(SHEET.iso(a[0]["Email sent"])) || b[1] - a[1]).map(([r]) => r);
+    const P = (data.Pots || []).map((r, i) => [r, i]).filter(([r]) => SHEET.iso(r["Email sent"]) && +r["9-Tap Jackpot"] >= 100) // a jackpot under $100 is a typo (it never resets that low), so skip that row
+      .sort((a, b) => SHEET.iso(b[0]["Email sent"]).localeCompare(SHEET.iso(a[0]["Email sent"])) || b[1] - a[1]).map(([r]) => r);
     if (P.length) { const p = P[0], rec = Math.max(0, ...P.map(r => +r["9-Tap Jackpot"] || 0));
       SHEET.set("9tap-pots", { savedOn: SHEET.iso(p["Email sent"]), jackpot: +p["9-Tap Jackpot"] || 0, progressive: +p["Progressive Pot"] || 0, jackpotRecord: rec }); }
     // Setup and venue formats are rebuilt from the sheet's own columns (no JSON copy since Nov 28).
     SHEET._applyRest(data);
   },
-  H: (() => { const num = x => x === "" || x == null || isNaN(+x) ? undefined : +x, list = x => String(x == null ? "" : x).split(",").map(t => t.trim()).filter(Boolean);
+  H: (() => { const num = x => x === "" || x == null || isNaN(+x) ? undefined : +x, list = x => { x = String(x == null ? "" : x).trim(); const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(x); if (d) x = +d[1] + ", " + +d[2]; return x.split(",").map(t => t.trim()).filter(Boolean); }; // Sheets can turn "3, 4" into the date 3/4 (Nov 28); read it back as the list
     const fmtOf = (r, first, last) => { const f = {}, put = (k, v) => { if (v !== undefined && v !== "") f[k] = v; }, full = num(r["Max per lane when full"]);
       put("first", num(r[first])); put("last", num(r[last])); put("dir", r["Lane order"] === "down" ? "down" : r["Lane order"] ? "up" : undefined); put("max", num(r["Bowlers per lane"]));
       if (r["How to fill"]) f.fill = /one per lane/i.test(r["How to fill"]) ? "spread" : "lane";
@@ -1435,11 +1436,14 @@ const SHEET = {
     { const m = {}; (data.Settings || []).forEach(r => { if (r.Setting) m[r.Setting] = r.Value; }); const n = x => x === "" || x == null || !(+x >= 0) ? null : +x;
       if (!waiting.some(x => x.action === "saveSettings") && Object.keys(m).some(k => SHEET.TOURSET[k])) { const t = SHEET.get("9tap-tour", {}) || {};
         Object.keys(SHEET.TOURSET).forEach(k => { if (!(k in m)) return; const f = SHEET.TOURSET[k]; t[f] = f === "fee" || f === "fee2" ? n(m[k]) : n(m[k]) == null ? undefined : n(m[k]); }); SHEET.set("9tap-tour", t); } }
-    SHEET.applySetups(data.Tournaments || [], waiting);
+    SHEET.applySetups(data.Tournaments || [], waiting, data.Schedule || []);
   },
   // Tournaments tab rows -> each date's setup (check-in open, closed squads...). Returns the setup keys that changed.
-  applySetups(rows, waiting) { const { num, list, fmtOf } = SHEET.H, changed = [];
-    rows.forEach(r => { const d = SHEET.iso(r.Date), old = r["Setup (site data)"] && typeof r["Setup (site data)"] === "object" ? r["Setup (site data)"] : null;
+  // Center and squad times live on the Schedule tab (Nov 28); older sheets had them on Tournaments too.
+  applySetups(rows, waiting, sched) { const { num, list, fmtOf } = SHEET.H, changed = [];
+    rows.forEach(r => { const d = SHEET.iso(r.Date), sc = (sched || []).find(x => SHEET.iso(x.Date) === d);
+      if (sc) r = Object.assign({}, r, { Center: r.Center || sc.Venue, City: r.City || sc.City, "Squad times": r["Squad times"] || sc["Squad times"] });
+      const old = r["Setup (site data)"] && typeof r["Setup (site data)"] === "object" ? r["Setup (site data)"] : null;
       if (!d || !(r["Setup saved at"] || old) || waiting.some(x => x.action === "saveSetup" && x.date === d)) return;
       const s = Object.assign({}, old || {}, fmtOf(r, "First lane", "Last lane"), { saved: true }), k1 = x => list(x).map(n => +n - 1).filter(n => n >= 0);
       [["games", "Games bowled"], ["count", "Games that count"], ["openMins", "Check-in opens (min before squad)"], ["fee", "Entry fee"], ["fee2", "Re-entry fee"]].forEach(([k, c]) => { if (num(r[c]) !== undefined) s[k] = num(r[c]); });
@@ -1453,7 +1457,7 @@ const SHEET = {
     return changed;
   },
   // Load the last good copy right away (before the page draws), then ask the sheet for a fresh one.
-  boot() { const c = SHEET.get(SHEET.CACHE, null); if (c && c.data) { SHEET.apply(c.data, true); SHEET.at = c.at; } },
+  boot() { const c = SHEET.get(SHEET.CACHE, null); if (c && c.data) { SHEET.apply(c.data, true); SHEET.at = c.at; } SHEET.histBoty(); },
   refresh() {
     return fetch(SHEET.URL + "?tabs=Schedule,Tournaments,Pots,Venues,Members,Settings&since=" + new Date(Date.now() - 42 * 86400000).toISOString().slice(0, 10), { cache: "no-store" })
       .then(r => r.json()).then(j => {
@@ -1467,6 +1471,58 @@ const SHEET = {
         return before !== JSON.stringify(j.data);
       }).catch(e => { SHEET.status = "offline"; SHEET.err = String(e && e.message || e); return false; });
   },
+  /* ---- History from the sheet (Nov 28): Results, Wall of Champions, Jackpot Winners, BOTY and the recap stories read the sheet's
+     Schedule, Tournaments, Results, Jackpot Winners, BOTY and Recaps tabs. The copy built into the site is used only until the sheet answers. */
+  HKEY: "9tap-sheet-hist",
+  hist() { const c = SHEET.get(SHEET.HKEY, null); return c && c.data || null; },
+  refreshHist() {
+    return fetch(SHEET.URL + "?tabs=Schedule,Tournaments,Results,Jackpot%20Winners,BOTY,Recaps", { cache: "no-store" }).then(r => r.json()).then(j => {
+      if (!j || !j.ok) throw new Error(j && j.error || "No answer");
+      const before = JSON.stringify(SHEET.hist()); SHEET.set(SHEET.HKEY, { at: new Date().toISOString(), data: j.data });
+      return before !== JSON.stringify(j.data); }).catch(() => false); },
+  byDate(rows, col) { const o = {}; (rows || []).forEach(r => { const d = SHEET.iso(r[col || "Date"]); if (d) o[d] = r; }); return o; },
+  // Results rows by date, in finishing order.
+  places(H) { const o = {}, n = SHEET.H.num;
+    (H.Results || []).forEach(r => { const d = SHEET.iso(r.Date), b = String(r.Bowler || "").trim(); if (!d || !b) return;
+      (o[d] = o[d] || []).push({ place: String(r.Place == null ? "" : r.Place), name: b, total: n(r.Total), prize: n(r.Prize), hdcp: n(r.Handicap), bonus: n(r["Bonus pins"]), src: String(r.Source || "") }); });
+    Object.values(o).forEach(l => l.sort((a, b) => (parseInt(a.place) || 999) - (parseInt(b.place) || 999)));
+    return o; },
+  histRecaps(R) { const H = SHEET.hist(); if (!H || !(H.Recaps || []).length) return;
+    const P = SHEET.places(H), T = SHEET.byDate(H.Tournaments), S = SHEET.byDate(H.Schedule), n = SHEET.H.num;
+    H.Recaps.forEach(x => { const d = SHEET.iso(x["Tournament date"]); if (!d) return; let r = R.find(y => y.ev === d);
+      if (!r) { const sc = S[d] || {}; if (!sc.Venue || !(P[d] || []).length) return; r = { ev: d, where: sc.Venue, city: sc.City || "" }; if (sc["Event / note"]) r.tag = sc["Event / note"]; R.push(r); }
+      if (SHEET.iso(x["Email sent"])) r.sent = SHEET.iso(x["Email sent"]);
+      if (String(x.Subject || "").trim()) r.subject = String(x.Subject).trim();
+      if (String(x.Story || "").trim()) r.story = String(x.Story).split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+      const top = (P[d] || []).filter(q => (parseInt(q.place) || 99) <= 3);
+      if (top.length) r.top = top.map((q, i) => [q.name, q.total || null, q.prize || null, (r.top && r.top[i] && r.top[i][3]) ?? null]);
+      const t = T[d]; if (t) { if (n(t.Entries) !== undefined) r.entries = n(t.Entries); if (n(t["Total paid"]) !== undefined) r.paid = n(t["Total paid"]); if (n(t["Cut (last cash)"]) !== undefined) r.cut = n(t["Cut (last cash)"]); } });
+    R.sort((a, b) => a.ev.localeCompare(b.ev)); },
+  // Jackpot Winners tab -> the Jackpot Winners list (Progressive Pot payouts aren't on that list).
+  histJackpots(J) { const H = SHEET.hist(), rows = ((H || {})["Jackpot Winners"] || []).filter(r => SHEET.iso(r.Date) && r.Bowler && !/progressive/i.test(r.Jackpot || "")); if (!rows.length) return;
+    const g = [], kind = h => /front-?7/i.test(h) ? "jackpot" : /front-?6|golden/i.test(h) ? "golden" : /middle/i.test(h) ? "middle" : "front";
+    rows.forEach(r => { const d = SHEET.iso(r.Date), h = String(r.Jackpot || "").trim(), a = +r.Amount || 0; let x = g.find(y => y.d === d && y.h === h && y.a === a);
+      if (!x) g.push(x = { d, n: [], h, a, k: kind(h) }); x.n.push(String(r.Bowler).trim()); });
+    g.sort((a, b) => b.d.localeCompare(a.d)); J.splice(0, J.length, ...g); },
+  // BOTY tab -> each season's standings and the date they're as of.
+  BOTY: {},
+  histBoty() { const H = SHEET.hist(), by = {}; ((H || {}).BOTY || []).forEach(r => { const y = +r.Season; if (!y || !r.Bowler) return; (by[y] = by[y] || []).push(r); });
+    Object.keys(by).forEach(y => { const L = by[y].slice().sort((a, b) => (+a.Rank || 999) - (+b.Rank || 999) || (+b.Points || 0) - (+a.Points || 0));
+      SHEET.BOTY[y] = { rows: L.map(r => [String(r.Bowler).trim(), +r.Points || 0]), asOf: SHEET.iso(L[0]["As of"]) }; });
+    if (SHEET.BOTY[2025]) DATA.boy = SHEET.BOTY[2025].rows; if (SHEET.BOTY[2026]) DATA.boy2026 = SHEET.BOTY[2026].rows; },
+  // Results tab (1st place = the winner) + Tournaments (entries, total paid, cut) + Schedule (center, city, note) -> the Results / Wall list.
+  histResults(list, add) { const H = SHEET.hist(); if (!H) return; const P = SHEET.places(H), T = SHEET.byDate(H.Tournaments), S = SHEET.byDate(H.Schedule), n = SHEET.H.num;
+    Object.keys(P).forEach(d => { const p = P[d], w = p.find(q => parseInt(q.place) === 1); if (!w) return;
+      const sc = S[d] || {}, t = T[d] || {}; let x = list.find(y => y.date === d);
+      if (!x) { if (!sc.Venue) return; add(d, sc.Venue, { name: w.name, realDate: true }); x = list[list.length - 1]; }
+      if (sc.Venue) { x.where = sc.Venue; if (sc.City) x.city = sc.City; if (sc["Event / note"]) x.tag = sc["Event / note"]; }
+      x.name = w.name; if (w.total) x.total = w.total; if (w.prize) x.won = w.prize;
+      if (n(t.Entries) !== undefined) x.entries = n(t.Entries); if (n(t["Total paid"]) !== undefined) x.paid = n(t["Total paid"]); if (n(t["Cut (last cash)"]) !== undefined) x.lowCash = n(t["Cut (last cash)"]);
+      if (p.some(q => /finalize/i.test(q.src))) { // a day finalized on the website: its full standings, on every device
+        Object.assign(x, { rows: p.map(q => [q.place, q.name, q.hdcp ?? "", q.bonus ?? "", q.total ?? "", q.prize ?? ""]), hdcp: w.hdcp, bonus: w.bonus, real: true, sample: false, sheetFinal: true,
+          head: "Wins the day", bio: [`${w.name.split(" ")[0]} finished on top${x.entries ? ` of ${x.entries} entries` : ""}${w.total ? ` with ${w.total}` : ""}.`] }); return; }
+      if (x.recap || x.champ) return;
+      if (w.total) x.real = true; else if (!x.real) Object.assign(x, { winnerOnly: true, winnerSrc: /photo/i.test(w.src) ? "photo" : x.winnerSrc }); }); },
   // Staff saves go to the sheet too. Failures are kept and sent again on the next save or page load.
   QUEUE: "9tap-sheet-queue",
   send(body) {
@@ -1568,10 +1624,10 @@ const SHEET = {
   // On tournament day, read the day's check-ins and scores every 15 seconds so every phone, the Desk and the TV agree.
   pullDay(e, force) {
     if (!(force || SHEET.ready()) || !e) return Promise.resolve();
-    return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings,Tournaments&date=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
+    return fetch(SHEET.URL + "?tabs=Check-ins,Scores,Settings,Tournaments,Schedule&date=" + e.date + "&since=" + e.date, { cache: "no-store" }).then(r => r.json()).then(j => {
       if (!j || !j.ok) return; SHEET.dayAt = Date.now(); const q = SHEET.get(SHEET.QUEUE, []), changed = [];
       // Check-in open / closed squads come from the Desk through the sheet's Tournaments tab, so every phone follows the Desk.
-      SHEET.applySetups((j.data.Tournaments || []).filter(r => SHEET.iso(r.Date) === e.date), q).forEach(k => changed.push(k));
+      SHEET.applySetups((j.data.Tournaments || []).filter(r => SHEET.iso(r.Date) === e.date), q, j.data.Schedule || []).forEach(k => changed.push(k));
       if (!q.some(x => x.action === "saveCheckins" && x.date === e.date)) { const k = CK.key(e), got = (j.data["Check-ins"] || []).map(SHEET.ckIn);
         SHEET.get(SHEET.PHONE, []).filter(x => x.date === e.date).forEach(x => { const r = SHEET.ckIn(x.row); if (!got.some(g => g.member === r.member && g.squad === r.squad)) got.push(r); });
         const v = JSON.stringify(got);
@@ -1582,7 +1638,7 @@ const SHEET = {
         if (SHEET.key() && !SHEET._hfix[e.date]) { SHEET._hfix[e.date] = 1; const fix = (j.data["Check-ins"] || []).map(x => [x, SHEET.ckOut(SHEET.ckIn(x), e)]).filter(([x, o]) => String(x.Handicap ?? "") !== String(o.Handicap) || String(x["Hdcp from"] || "") !== "").map(([, o]) => o);
           if (fix.length) SHEET.send({ action: "saveCheckins", id: "hdcp" + e.date, date: e.date, rows: fix, removed: [] }); } }
       const by = {}; (j.data.Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1); (by[sq] = by[sq] || { scores: {}, savedOn: e.date }).scores[x["Entry id"] || ("ck-" + x["Member #"])] = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null ? null : +g).filter((g, i, a) => g != null || a.slice(i).some(y => y != null));
-        const sg = String(x["Sample games"] || "").split(/[^0-9]+/).filter(Boolean).map(n => +n - 1); if (sg.length) (by[sq].sample = by[sq].sample || {})[x["Entry id"] || ("ck-" + x["Member #"])] = sg; });
+        const sg = SHEET.H.list(x["Sample games"]).map(n => +n - 1).filter(n => n >= 0); if (sg.length) (by[sq].sample = by[sq].sample || {})[x["Entry id"] || ("ck-" + x["Member #"])] = sg; });
       Object.keys(by).forEach(sq => { if (q.some(x => x.action === "saveScores" && x.date === e.date && String(x.squad - 1) === sq)) return; const k = SC.key(e, +sq), v = JSON.stringify(by[sq]);
         const v2 = v;
         if (localStorage.getItem(k) !== v2) { try { localStorage.setItem(k, v2); } catch (_) {} changed.push(k); } });
@@ -1815,7 +1871,7 @@ const VIEWS = {
       </article>
       ${newsletterCard(c)}
       </div>
-      <div class="podium-cards">${[0,1,2].map(i => { const r = rows[i]; return `
+      <div class="podium-cards">${[0,1,2].filter(i => rows[i]).map(i => { const r = rows[i]; return `
         <div class="panel pc ${i === 0 ? "first" : ""}">
           <div class="p">${place(r, i)}</div><div class="n">${esc(r[1])}</div>
           <div class="s"><span>Total <b>${r[4]}</b></span><span>Won <b>${(x => x ? money(x) : "–")(i === 0 ? (c.recap && !c.top[0][2] ? 0 : c.won) : won(r))}</b></span></div>
@@ -2114,10 +2170,10 @@ const VIEWS = {
     const rows = boy.map(([n, p], i) => { if (p !== prev) rank = i + 1; prev = p; return `
       <tr class="${rank <= 3 ? "top3" : ""}" data-name="${esc(n.toLowerCase())}"><td class="place">${rank}${boy.filter(b => b[1] === p).length > 1 ? "T" : ""}</td><td>${esc(n)}</td>
       <td class="bar-cell"><div class="bar"><i style="width:${(p / max * 100).toFixed(1)}%"></i></div></td><td class="r num">${p}</td></tr>`; }).join("");
-    const intro = y === 2025 ? "These are the 2025 standings as of September 1, 2025, the most recent the Tour has posted."
+    const sb = SHEET.BOTY[y], intro = sb && sb.asOf ? `These are the ${y} standings as of ${new Date(sb.asOf + "T12:00").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}${sb.rows.length === 50 ? " (top 50)" : ""}, the most recent the Tour has posted.` : y === 2025 ? "These are the 2025 standings as of September 1, 2025, the most recent the Tour has posted."
       : y === 2026 ? "These are the 2026 standings as of August 4, 2026 (top 50), the most recent the Tour has posted."
       : `Final ${y} standings after the Year End Championship. Sample data for this mockup.`;
-    const won = y === 2026 || y === 2025 ? "Leader" : `${y} Bowler of the Year`;
+    const won = sb || y === 2026 || y === 2025 ? "Leader" : `${y} Bowler of the Year`;
     return `
     <section class="page-head"><div class="wrap">
       <p class="eyebrow">${y} season</p><h1>Bowler of the Year</h1>
@@ -2808,6 +2864,7 @@ const RECAPS = [
   {"ev": "2026-11-22", "sent": "2026-11-23", "subject": "AOW = International 1st-Time Champion!!!", "where": "Angel of the Winds", "city": "Arlington", "top": [["Miles Nerona", 841, 2678, "1"], ["Samson Ibale", 803, 1176, "2"], ["Greg Burdsall", 790, 603, "3"]], "entries": 157, "paid": 11912, "cut": 705, "jackpot": 12451, "progressive": 2260, "story": ["Starting their 6+ hour trip from Campbell River (on Vancouver Island) heading for Angel of the Winds at 3:00AM on Sunday, Miles Nerona was determined to make his long trip worth it. With the support of his wife Amy, he was able to focus, despite just one hour of sleep, making his approach to each shot look effortless. The Neronas run the Bowling Center in Campbell River (CR Bowling), contributing to his late start after a busy Saturday night. Finding a line that worked Sunday, he was able to string three great games toward a great 841 series, leading to his first Tour Championship. Previously he placed 2nd in 2024 and more recently took 3rd at our last 3rd Quarter Championship. It's safe to say that this win was well worth the wait. He wants to thank his lovely wife Amy for all her support as well as all of his fellow Tour members from Canada that came down to bowl. He will be using his 1st place check of $2,678.00 to take the family on a trip and future Tour events. Phenomenal Job!!!"]}
 ];
 /* RECAPS:END */
+SHEET.histRecaps(RECAPS); // the sheet's Recaps / Results / Tournaments tabs win over the built-in copy
 const RECAP = Object.fromEntries(RECAPS.map(r => [r.ev, r]));
 /* 9-Tap Jackpot payouts named in the Tour's recap emails (Aug 2025 on): d = tournament date, n = bowlers, h = what they strung, a = paid to each, k = jackpot | golden | middle | front. */
 const JACKPOTS = [
@@ -2855,6 +2912,7 @@ const JACKPOTS = [
   {"d": "2026-11-15", "n": ["Joyce Roberts", "Bill Sprinkle", "Andrey Williams"], "h": "Front-4", "a": 150, "k": "front"},
   {"d": "2026-11-22", "n": ["Troy Breeding", "Charles Clarke", "Leo Morzo"], "h": "Front-4", "a": 150, "k": "front"}
 ].reverse();
+SHEET.histJackpots(JACKPOTS); // the sheet's Jackpot Winners tab wins over the built-in copy
 POTS.load();
 // What a recap says about its tournament. Anything it doesn't give stays sample.
 function recapFields(r) {
@@ -2921,6 +2979,8 @@ const HIST = (() => {
   // 2026 champions with photos (Michael Miller, Jul 12; Ruta Hert, Mar 1). The mock Wall of Champions entries aren't real tournaments, so they stay off this list.
   DATA.champions.filter(c => !c.mock).forEach(c => { const r = recapFields(RECAP[c.date]);
     list.push(Object.assign({}, c, { id: c.photo, sample: false, champ: true }, r.recap ? { top: r.top, entries: r.entries || c.entries, lowCash: r.lowCash, recap: true } : {})); });
+  // The sheet's Results / Tournaments / Schedule tabs win over everything above.
+  SHEET.histResults(list, add);
   // Real winner photos for recap champions, by tournament date. Files are img/members/<bowler-name>.jpg (one photo per bowler,
   // named after them so it can be used wherever their name appears; two members with the same name get "-<member #>" on the end).
   const PHOTOS = { "2026-11-22": "miles-nerona", "2026-11-15": "joel-brown", "2026-05-02": "rene-malicdan", "2025-10-26": "montana-xaysana", "2025-05-10": "eric-arkoncel", "2026-08-22": "william-poole", "2026-02-01": "samson-ibale", "2026-06-14": "steve-nolan", "2024-10-13": "remi-serrano", "2025-04-20": "joe-fincher-jr", "2025-01-26": "chandra-martinez", "2025-05-24": "eddie-burdsall", "2025-03-16": "skip-shear-jr", "2024-12-08": "alex-cady", "2026-07-19": "david-suom", "2026-08-29": "chanyn-pauole", "2026-07-25": "david-pettengill", "2025-11-16": "lii-kalima-marion", "2026-06-06": "serina-reese", "2026-03-29": "rob-hess", "2026-10-04": "charles-daughery-jr", "2026-09-06": "james-mitchell", "2026-09-13": "yoel-green", "2026-08-02": "kim-pohlot", "2026-09-19": "paul-kelly", "2025-09-28": "austin-forrest", "2026-05-24": "stephanie-perrine", "2026-08-08": "skip-shear-jr" };
@@ -2941,7 +3001,7 @@ const HIST = (() => {
   return {
     list, MON,
     find: id => list.find(x => x.id === id),
-    latest: () => list.find(x => x.final || x.champ || x.recap) || list[0],
+    latest: () => list.find(x => x.final || x.sheetFinal || x.champ || x.recap) || list[0],
     years: () => [...new Set(list.map(x => +x.date.slice(0, 4)))],
     inYear: y => list.filter(x => +x.date.slice(0, 4) === y),
     inMonth: (y, m) => list.filter(x => +x.date.slice(0, 4) === y && +x.date.slice(5, 7) - 1 === m).reverse()
@@ -2951,6 +3011,7 @@ const HIST = (() => {
 const BOY = {
   cache: {},
   get(y) {
+    if (SHEET.BOTY[y]) return SHEET.BOTY[y].rows;
     if (y === 2025) return DATA.boy;
     if (y === 2026) return DATA.boy2026;
     if (this.cache[y]) return this.cache[y];
@@ -4504,11 +4565,11 @@ const IMP = {
   T: {
     Members: { label: "Members", cols: ["Member #", "First name", "Nickname", "Last name", "Full name", "Average", "Bonus pins", "Phone", "Email", "Notes"], key: ["Member #|Full name"], need: ["Full name"] },
     Schedule: { label: "Schedule (tournament dates)", cols: ["Date", "Venue", "City", "Squad times", "Event / note", "Invite only"], key: ["Date"], need: ["Date", "Venue"] },
-    Results: { label: "Results (places and prizes)", cols: ["Date", "Center", "Place", "Bowler", "Total", "Handicap", "Bonus pins", "Prize"], key: ["Date", "Bowler"], need: ["Date", "Bowler"] },
-    Tournaments: { label: "Tournaments (winner, entries, payout)", cols: ["Date", "Center", "City", "Event / note", "Winner", "Winning total", "1st prize", "Entries", "Total paid", "Cut (last cash)"], key: ["Date"], need: ["Date"] },
+    Results: { label: "Results (places and prizes)", cols: ["Date", "Place", "Bowler", "Total", "Handicap", "Bonus pins", "Prize"], key: ["Date", "Bowler"], need: ["Date", "Bowler"] },
+    Tournaments: { label: "Tournaments (entries, total paid, cut)", cols: ["Date", "Entries", "Total paid", "Cut (last cash)"], key: ["Date"], need: ["Date"] },
     BOTY: { label: "Bowler of the Year standings", cols: ["Season", "Rank", "Bowler", "Points", "As of"], key: ["Season", "Bowler"], need: ["Season", "Bowler"] },
-    "Jackpot Winners": { label: "Jackpot winners", cols: ["Date", "Center", "Bowler", "Jackpot", "Amount"], key: ["Date", "Bowler", "Jackpot"], need: ["Date", "Bowler"] },
-    "Check-ins": { label: "Check-ins (who bowled which squad)", cols: ["Date", "Squad", "Member #", "First name", "Last name", "Average", "Handicap", "Bonus pins", "Lane", "Paid"], key: ["Date", "Squad", "First name", "Last name"], need: ["Date", "Last name"] },
+    "Jackpot Winners": { label: "Jackpot winners", cols: ["Date", "Bowler", "Jackpot", "Amount"], key: ["Date", "Bowler", "Jackpot"], need: ["Date", "Bowler"] },
+    "Check-ins": { label: "Check-ins (who bowled which squad)", cols: ["Date", "Squad", "Member #", "First name", "Last name", "Average", "Bonus pins", "Lane", "Paid"], key: ["Date", "Squad", "First name", "Last name"], need: ["Date", "Last name"] },
     Scores: { label: "Scores (games by squad)", cols: ["Date", "Squad", "Lane", "Member #", "Bowler", "Game 1", "Game 2", "Game 3", "Game 4"], key: ["Date", "Squad", "Bowler"], need: ["Date", "Bowler"] }
   },
   DATE: /^(Date|As of)$/, NUM: /^(Member #|Average|Hdcp|Handicap|Bonus pins|Place|Total|Prize|Season|Rank|Points|Amount|Lane|Squad|Game \d|Winning total|1st prize|Entries|Total paid|Cut \(last cash\))$/,
@@ -4726,6 +4787,9 @@ if (/^\/staff\/?$/.test(location.pathname)) history.replaceState(null, "", "/" +
 FIN.clean(); FIN.auto(); FIN.sync();
 STAFF.load().finally(route);
 // Fresh data from the Google Sheet: redraw public pages when it changed (staff pages keep what's being typed).
+// Results, Wall, Jackpot Winners, BOTY and recaps come from the sheet: when its history changed, a public page opens again (at most twice a visit) to show it.
+SHEET.refreshHist().then(ch => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!ch || STAFF.views.includes(v)) return; let n = 0; try { n = +sessionStorage.getItem("9tap-sheet-reload") || 0; } catch (_) {}
+  if (n < 2) { try { sessionStorage.setItem("9tap-sheet-reload", n + 1); } catch (_) {} location.reload(); } });
 SHEET.flush(); SHEET.refresh().then(changed => { SHEET.startDay(); POTS.load(); const v = (location.hash || "#home").slice(1).split("/")[0];
   if (changed && !STAFF.views.includes(v)) route(); const b = document.getElementById("su-sheet"); if (b && SHEET.drawBox) SHEET.drawBox(); });
 </script>

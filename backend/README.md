@@ -27,6 +27,16 @@ check-ins, scores, Setup, venues, member edits, pots and finalized results to it
 Paste the new code, press **Ctrl+S**, then **Deploy → Manage deployments** → pencil icon →
 Version: **New version** → **Deploy**. The web app URL stays the same.
 
+After an update, pick **runFixes** in the function list and click **Run** once. It does any one-time tidy-up of the tabs right away
+(otherwise the first visitor's page waits while it runs). The Execution log shows nothing when all went well.
+
+## Where each value lives (Nov 28, 2026)
+
+Every value has one home, and each website page reads the tab that holds it. The **Read me** tab in the sheet has the full list.
+Schedule = dates, centers, squad times. Tournaments = what happened that day (check-in open, closed squads, lanes out of service, entries, total paid, cut).
+Results = places (1st place is the winner). Venues = lanes and format. Settings = fees, check-in minutes, handicap formula.
+Members = bowlers (Hdcp is always worked out from Average). Pots, BOTY, Recaps, Jackpot Winners as named. Check-ins and Scores are filled on tournament day.
+
 ## What it allows
 
 - Anyone can read the public tabs. Phone and Email columns are never sent out.
