@@ -1521,6 +1521,7 @@ const SHEET = {
       if (p.some(q => /finalize/i.test(q.src))) { // a day finalized on the website: its full standings, on every device
         Object.assign(x, { rows: p.map(q => [q.place, q.name, q.hdcp ?? "", q.bonus ?? "", q.total ?? "", q.prize ?? ""]), hdcp: w.hdcp, bonus: w.bonus, real: true, sample: false, sheetFinal: true,
           head: "Wins the day", bio: [`${w.name.split(" ")[0]} finished on top${x.entries ? ` of ${x.entries} entries` : ""}${w.total ? ` with ${w.total}` : ""}.`] }); return; }
+      if (p.length > 3 && !x.champ) x.rows = p.map(q => [q.place, q.name, q.hdcp ?? "", q.bonus ?? "", q.total ?? "", q.prize ?? ""]), x.fullList = true; // a full finishing list (payout sheet): show it all
       if (x.recap || x.champ) return;
       if (w.total) x.real = true; else if (!x.real) Object.assign(x, { winnerOnly: true, winnerSrc: /photo/i.test(w.src) ? "photo" : x.winnerSrc }); }); },
   // Staff saves go to the sheet too. Failures are kept and sent again on the next save or page load.
@@ -1843,6 +1844,7 @@ const VIEWS = {
     const initials = c.name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join("");
     const note = real ? `Prize shows the singles payout only. Michael Miller added ${money(1563)} from the Progressive Pot for ${money(2613)} total.`
       : c.final ? `<b>Posted from the tournament-day standings</b>${c.auto ? " automatically at midnight" : " when staff finalized the day"}. Everyone who bowled is listed; prize amounts are estimated for the mockup.`
+      : c.fullList ? `<b>Every casher, from the Tour's payout sheet.</b> Hdcp is per game; the top three's prize includes their Progressive Pot share.`
       : c.recap ? `<b>From the Tour's email recap:</b> ${(() => { const t = c.top, got = [`the top ${t.length === 2 ? "two" : t.length > 3 ? "finishers" : "three"}`];
           if (t.some(x => x[1])) got.push("their totals"); if (t.some(x => x[2])) got.push("prize money"); if (c.recap && RECAP[c.date].entries) got.push("entries");
           if (RECAP[c.date].paid) got.push("total paid out"); if (c.lowCash) got.push("the cut line"); return got.join(", ").replace(/, ([^,]*)$/, " and $1"); })()}. Everything else in this list is sample data for the mockup.`
