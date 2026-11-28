@@ -257,7 +257,7 @@ function today() { return Utilities.formatDate(new Date(), tz(), 'yyyy-MM-dd'); 
 // names that aren't already the bowler's first or last name ("Steve Nolan" for Steven Nolan -> "Steve").
 function nickClean(first, last, str) {
   const k = w => w.toLowerCase().replace(/[^a-z0-9']/g, ''), own = new Set((first + ' ' + last).split(/\s+/).map(k).filter(Boolean).concat(['jr', 'sr', 'ii', 'iii'])), seen = new Set();
-  return String(str || '').split(/[,;()\/]+/).map(p => p.split(/\s+/).filter(w => k(w) && !own.has(k(w))).join(' ').trim())
+  return String(str || '').split(/[,;()\/]+/).map(p => /^\s*(jr|sr|ii|iii)\.?\s*$/i.test(p) && !(first + ' ' + last).split(/\s+/).map(k).includes(k(p)) ? p.trim() : p.split(/\s+/).filter(w => k(w) && !own.has(k(w))).join(' ').trim())
     .filter(p => p && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase())).join(', ');
 }
 // One-time: the schedule moves from the Tournaments tab to its own Schedule tab (Greg, Nov 27). Tournaments keeps each
@@ -721,7 +721,9 @@ function renameEverywhere(from, to, first, last) {
       v.forEach(x => { if (rawKey(x[0]) === rawKey(from)) { x[0] = to; ch = true; } }); if (ch) r.setValues(v); });
     if (ts.getName() === 'Members') { const fi = h.indexOf('First name'), li = h.indexOf('Last name'), fu = h.indexOf('Full name'); if (fi < 0 || li < 0 || fu < 0) return;
       const v = ts.getRange(2, 1, ts.getLastRow() - 1, h.length).getValues();
-      v.forEach((x, i) => { if (x[fu] === to) { ts.getRange(i + 2, fi + 1).setValue(first); ts.getRange(i + 2, li + 1).setValue(last); } }); } });
+      const ni = h.indexOf('Nickname'), nick = String(from).replace(/\s*sabado$/i, '').trim(); // "Jr." -> his nickname "Jr" (Greg)
+      v.forEach((x, i) => { if (x[fu] === to) { ts.getRange(i + 2, fi + 1).setValue(first); ts.getRange(i + 2, li + 1).setValue(last);
+        if (ni >= 0 && nick) { const cur = String(x[ni] || '').split(/\s*,\s*/).filter(Boolean), n2 = nick.replace(/\.$/, ''); if (!cur.some(c => rawKey(c) === rawKey(n2))) ts.getRange(i + 2, ni + 1).setValue(cur.concat(n2).join(', ')); } } }); } });
 }
 function fixPayouts() {
   const P = PropertiesService.getScriptProperties(); if (P.getProperty('payouts1')) return;
