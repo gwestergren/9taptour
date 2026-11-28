@@ -4280,7 +4280,9 @@ function wireTV() {
   const draw = () => {
     if (!$("#tv")) return false;
     $("#tv-clock").textContent = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    const st = FIN.state(e);
+    // Same rule as Standings: the public sees live standings only on tournament day (or in Demo mode). A staff device
+    // (signed in, or PIN) always sees the current tournament's board, just like staff Standings, so "Show on a TV" works any day.
+    const st0 = FIN.state(e), preview = st0 === "off" && STAFF.ok(), st = preview ? (FIN.get(e.date) ? "final" : "live") : st0;
     if (st !== "live") {
       const c = st === "final" ? FIN.get(e.date) : HIST.latest(), nx = nextEvent;
       $("#tv-where").textContent = st === "final" ? `${e.center} · ${e.city} · Final` : "No tournament today";
@@ -4289,7 +4291,7 @@ function wireTV() {
       $("#tv-body").innerHTML = `<div class="tv-off"><p class="tv-off-k">${st === "final" ? "Final results" : "Latest results"}</p><p class="tv-off-n">${esc(c.name)}</p><p class="tv-off-m">won at ${esc(c.where)} with ${c.total || eventResults(c)[0][4]} · ${esc(parse(c.date).toLocaleDateString("en-US", { month: "long", day: "numeric" }))}</p>${parse(nx.date) > today ? `<p class="tv-off-x">Next tournament: ${esc(longDate(nx.date))} · ${esc(nx.center)}, ${esc(nx.city)}</p>` : ""}<p class="tv-off-x">Full results at 9taptour.com</p></div>`;
       return true;
     }
-    $("#tv-where").textContent = `${e.center} · ${e.city} · ${longDate(e.date)}`; $("#tv-title").textContent = "9-Tap Tour · Live standings";
+    $("#tv-where").textContent = `${e.center} · ${e.city} · ${longDate(e.date)}${FIN.isDay(e) ? "" : preview ? " · Staff preview" : " · Demo"}`; $("#tv-title").textContent = "9-Tap Tour · Live standings";
     const { rows, html, head } = liveRows(e, null);
     // The header and top 5 sit in their own solid block that never moves; only the rest of the list scrolls below it.
     const trs = html.split("</tr>").filter(x => x.trim()).map(x => x + "</tr>");
