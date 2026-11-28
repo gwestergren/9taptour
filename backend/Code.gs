@@ -300,7 +300,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28j';
+const FIX_VER = 'fix-2026-11-28k';
 function runFixes() {
   let lock = null;
   try {
@@ -308,7 +308,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -531,7 +531,7 @@ function ensureCols(s, keys) {
   add.filter(k => COL_AFTER[k]).forEach(k => { const at = headers(s).indexOf(COL_AFTER[k]); if (at < 0) return;
     s.insertColumnAfter(at + 1); s.getRange(1, at + 2).setValue(k).setFontWeight('bold'); add = add.filter(x => x !== k); });
   const h = dataHeaders(s);
-  if (add.length) { if (h.length < headers(s).length) s.insertColumnsAfter(h.length, add.length); s.getRange(1, h.length + 1, 1, add.length).setValues([add]).setFontWeight('bold'); textCols(s, dataHeaders(s)); }
+  if (add.length) { if (h.length < headers(s).length) s.insertColumnsAfter(h.length, add.length); s.getRange(1, h.length + 1, 1, add.length).setValues([add]); textCols(s, dataHeaders(s)); styleHeader(s); }
   return dataHeaders(s);
 }
 function toRow(h, o, old) {
@@ -764,14 +764,31 @@ function fixPotsBox() {
   const newest = col => `=IFERROR(INDEX(FILTER(${col}2:${col},${D}2:${D}=MAX(FILTER(${D}2:${D},${J}2:${J}>=100)),${J}2:${J}>=100),COUNTIFS(${D}2:${D},MAX(FILTER(${D}2:${D},${J}2:${J}>=100)),${J}2:${J},">=100")),"")`;
   s.getRange(1, at, 6, 2).setValues([['Current', 'Amount'], ['9-Tap Jackpot', newest(J)], ['Progressive Pot', newest(G)], ['Jackpot record', `=MAX(${J}2:${J})`],
     ['As of', `=MAX(FILTER(${D}2:${D},${J}2:${J}>=100))`], ['How it works', 'Newest row wins (the website does the same). Staff change the pots on Setup, which adds a row.']]);
-  s.getRange(1, at, 1, 2).setFontWeight('bold'); s.getRange(2, at + 1, 3, 1).setNumberFormat('$#,##0'); s.getRange(5, at + 1).setNumberFormat('M/d/yyyy');
+  styleHeader(s); s.getRange(2, at + 1, 3, 1).setNumberFormat('$#,##0'); s.getRange(5, at + 1).setNumberFormat('M/d/yyyy');
   P.setProperty('potsBox1', '1');
+}
+// Greg (Nov 28): Tournaments shows the venue in column B. It's a lookup from Schedule (still one home), so it can't drift.
+function fixTourVenue() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Tournaments'); if (!s || headers(s).indexOf('Venue') >= 0) return;
+  s.insertColumnAfter(1); s.getRange(1, 2).setValue('Venue');
+  const n = lastDataRow(s, dataHeaders(s).length) - 1;
+  if (n > 0) s.getRange(2, 2, n, 1).setFormulaR1C1('=IFERROR(VLOOKUP(R[0]C1,Schedule!C1:C2,2,FALSE),"")');
+}
+// Greg (Nov 28): row 1 looks the same on every tab: dark blue fill, white bold text, on every column with a header.
+const HDR_BG = '#1f3a5f';
+function styleHeader(s) { const w = s.getLastColumn(); if (w < 1) return; const h = headers(s);
+  h.forEach((k, i) => { const c = s.getRange(1, i + 1); if (k) c.setBackground(HDR_BG).setFontColor('#ffffff').setFontWeight('bold').setVerticalAlignment('middle').setWrap(true); else c.setBackground(null); });
+  if (s.getFrozenRows() < 1) s.setFrozenRows(1); }
+function fixHeaders() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('hdrFmt1')) return;
+  SpreadsheetApp.getActive().getSheets().forEach(styleHeader);
+  P.setProperty('hdrFmt1', '1');
 }
 // The Read me tab describes every tab as it is now.
 const README = [
   ['Tab', 'What it holds', 'Website pages that use it'],
   ['Schedule', 'One row per tournament date: date, center, city, squad times, event note, invite only. The only place these live.', 'Home (next tournament), Schedule, Setup squad times, every page that names a center. Staff add or change upcoming dates on Setup.'],
-  ['Tournaments', 'One row per date for that day only: entries, total paid, cut, games bowled / that count, check-in open, closed squads, squads opened early, lanes out of service, setup saved / confirmed. The center is on Schedule; the winner is the 1st place row on Results.', 'Desk and phones (check-in open, closed squads), Results totals. Written by Setup, the Desk and Finalize day.'],
+  ['Tournaments', 'One row per date for that day only. Venue (column B) is looked up from Schedule. Then entries, total paid, cut, games bowled / that count, check-in open, closed squads, squads opened early, lanes out of service, setup saved / confirmed. The center is on Schedule; the winner is the 1st place row on Results.', 'Desk and phones (check-in open, closed squads), Results totals. Written by Setup, the Desk and Finalize day.'],
   ['Results', 'Finishing places: date, place, bowler, total, handicap, bonus pins, prize.', 'Results, Wall of Champions, home champion, search. Finalize day adds the day\'s rows.'],
   ['Members', 'One row per bowler. Hdcp is always worked out from Average with the Settings formula (never typed). Photo link is the bowler\'s one photo. Phone and Email never leave this sheet.', 'Desk, check-in, Bowlers, Standings, TV.'],
   ['Jackpot Winners', 'Front-3/4/5, Golden Shot (Front-6), 9-Tap Jackpot (Front-7), Middle-7/8 and Progressive payouts.', 'Results > Jackpot Winners.'],
@@ -785,9 +802,9 @@ const README = [
   ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Nov 28, 2026.', '']
 ];
 function fixReadme() {
-  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme2')) return;
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme3')) return;
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
-  s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); s.getRange(1, 1, 1, 3).setFontWeight('bold');
-  P.setProperty('readme2', '1');
+  s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); styleHeader(s);
+  P.setProperty('readme3', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }
