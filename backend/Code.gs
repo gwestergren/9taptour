@@ -133,6 +133,7 @@ const ACTIONS = {
     const prev = readTab('Check-ins').filter(same).find(x => String(x['Paid'] || '').trim());
     r['Paid'] = prev ? prev['Paid'] : '';
     r['Lane'] = prev ? prev['Lane'] : '';
+    fillHdcp(r, hcpRule());
     deleteWhere('Check-ins', same);
     appendRows('Check-ins', [r]);
     return {};
@@ -142,7 +143,8 @@ const ACTIONS = {
   saveCheckins(b) {
     const key = r => String(r['Member #']) + ':' + String(r['Squad']);
     const touch = new Set((b.rows || []).concat(b.removed || []).map(key));
-    replaceWhere('Check-ins', x => x['Date'] === b.date && touch.has(key(x)), rowsFor(b.rows, b.date));
+    const H = hcpRule();
+    replaceWhere('Check-ins', x => x['Date'] === b.date && touch.has(key(x)), rowsFor(b.rows, b.date).map(r => fillHdcp(r, H)));
     return {};
   },
   // Rovers save one squad's scores. Rows: { Squad, Lane, Member #, Bowler, Game 1..4 }.
@@ -208,6 +210,7 @@ const ACTIONS = {
   saveSettings(b) {
     const ss = SpreadsheetApp.getActive(); if (!ss.getSheetByName('Settings')) ss.insertSheet('Settings').getRange(1, 1, 1, 2).setValues([['Setting', 'Value']]);
     Object.keys(b.settings || {}).forEach(k => upsert('Settings', 'Setting', k, { 'Setting': k, 'Value': b.settings[k] }));
+    if (Object.keys(b.settings || {}).some(k => /^Handicap:/.test(k))) fillAllHdcp(); // a new formula reaches every check-in
     return {};
   },
   // Staff change the pots on Setup. Adds a dated row; the "Current" formulas pick the newest one.
@@ -290,7 +293,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28g';
+const FIX_VER = 'fix-2026-11-28h';
 function runFixes() {
   let lock = null;
   try {
@@ -298,7 +301,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixHdcpFromCol].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixHdcpFromCol, fixHdcpFill].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -557,4 +560,29 @@ function readTabRaw(s) {
   if (n < 1) return [];
   return s.getRange(2, 1, n, h.length).getValues().map(r => { const o = {}; h.forEach((k, i) => o[k] = cellOut(r[i], k)); return o; });
 }
+// Check-ins: "Handicap" is the handicap each bowler bowls with; "Hdcp from" says "Set by hand" or "Average" (from the
+// Settings formula, Rule 12: 90% of (220 - average), lowest average 125). An older row with a number and no "Hdcp from" was set by hand.
+function hcpRule() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Settings'), v = {};
+  if (s && s.getLastRow() > 1) readTabRaw(s).forEach(r => { v[r['Setting']] = r['Value']; });
+  const n = (k, d) => v[k] === '' || v[k] == null || isNaN(+v[k]) ? d : +v[k];
+  return { base: n('Handicap: base average', 220), pct: n('Handicap: percent', 90), min: n('Handicap: lowest average', 125) };
+}
+function fillHdcp(r, H) {
+  const from = String(r['Hdcp from'] || '').trim(), h = r['Handicap'], avg = +r['Average'] || 0;
+  if (/hand/i.test(from) || (!from && h !== '' && h != null && !isNaN(+h))) { r['Hdcp from'] = 'Set by hand'; return r; }
+  if (!avg) { r['Handicap'] = ''; r['Hdcp from'] = ''; return r; }
+  r['Handicap'] = Math.trunc((H.base - Math.max(H.min || 0, avg)) * H.pct / 100); r['Hdcp from'] = 'Average';
+  return r;
+}
+// Fills in Handicap / Hdcp from on every Check-ins row (only those two columns are written).
+function fillAllHdcp() {
+  const s = SpreadsheetApp.getActive().getSheetByName('Check-ins'); if (!s || s.getLastRow() < 2) return;
+  ensureCols(s, ['Handicap', 'Hdcp from']);
+  const h = headers(s), hc = h.indexOf('Handicap'), fc = h.indexOf('Hdcp from'), H = hcpRule(), rows = readTabRaw(s);
+  const vals = rows.map(r => { const o = fillHdcp(Object.assign({}, r), H); return [o['Handicap'], o['Hdcp from']]; });
+  if (fc === hc + 1) s.getRange(2, hc + 1, vals.length, 2).setValues(vals);
+  else { s.getRange(2, hc + 1, vals.length, 1).setValues(vals.map(x => [x[0]])); s.getRange(2, fc + 1, vals.length, 1).setValues(vals.map(x => [x[1]])); }
+}
+function fixHdcpFill() { fillAllHdcp(); }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }
