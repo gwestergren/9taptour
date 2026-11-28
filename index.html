@@ -706,6 +706,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .dk-set .field { margin: 0; display: grid; gap: 2px; }
 .dk-set .field span { font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #b3261e; }
 .dk-set input { width: 78px; min-height: 38px; padding: 4px 8px; }
+.dk-set .dk-setsave { align-self: end; min-height: 38px; padding: 6px 14px; }
 .dk-need { color: #b3261e; }
 .dk-ready { display: grid; gap: 6px; padding: 14px 16px; border-radius: var(--radius); margin-bottom: 12px; border: 2px solid; }
 .dk-ready b { display: flex; align-items: center; gap: 8px; font-size: 1.05rem; }
@@ -3598,7 +3599,7 @@ const CK = {
   },
   checkIn(e, m, sq, opts) {
     const l = CK.list(e);
-    const r = { member: m.member, first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.bonus || 0, hcp: m.hcp != null ? m.hcp : null, isNew: !!m.isNew, squad: sq, lane: null, pos: "", jackpot: opts.jackpot, prog: opts.prog, friend: opts.friend || "", via: opts.desk ? "desk" : "phone", paid: false, at: Date.now() };
+    const r = { member: m.member, first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.isNew ? 0 : m.bonus || 0, hcp: m.hcp != null ? m.hcp : null, isNew: !!m.isNew, squad: sq, lane: null, pos: "", jackpot: opts.jackpot, prog: opts.prog, friend: opts.friend || "", via: opts.desk ? "desk" : "phone", paid: false, at: Date.now() };
     const f = CK.friendOf(l, sq, r.friend, r);
     l.push(r); if (opts.paid) CK.payIn(e, l, r); CK.save(e, l); // a lane only once they've paid (Greg: unpaid bowlers don't bowl)
     const repeat = null;
@@ -3613,7 +3614,7 @@ const CK = {
     for (let i = 0; i < 20; i++) {
       let first, last; do { first = pickA(SC.FIRST); last = pickA(SC.LAST); } while (names.has(first + " " + last)); names.add(first + " " + last);
       const isNew = i % 7 === 3, avg = isNew && i % 2 ? null : R(138, 224);
-      mk.push({ member: nextId(), first, last, city: pickA(["Everett", "Lynnwood", "Kent", "Tacoma", "Seattle", "Bremerton", "Renton", "Marysville"]), avg, bonus: i % 5 === 0 ? 0 : R(1, 5), hcp: i === 9 ? 30 : null, isNew,
+      mk.push({ member: nextId(), first, last, city: pickA(["Everett", "Lynnwood", "Kent", "Tacoma", "Seattle", "Bremerton", "Renton", "Marysville"]), avg, bonus: isNew || i % 5 === 0 ? 0 : R(1, 5), hcp: i === 9 ? 30 : null, isNew,
         squad: sq, lane: null, pos: "", jackpot: Math.random() < .55, prog: isNew ? pickA([0, 10]) : pickA([0, 0, 20, 20]), friend: "", via: i % 3 === 0 ? "desk" : "phone", paid: false, sample: true, at: Date.now() - (20 - i) * 90000 });
     }
     // bowl-with requests: some pairs where both pay (same pair of lanes), one with a friend who hasn't paid, one with a real member not here
@@ -4188,10 +4189,11 @@ function wireDesk() {
           ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).lim} per lane. Move someone to another lane.</small>` : ""}
           ${r.paid && r.lane && CFG.down(cf).includes(r.lane) ? `<small class="dk-warn">Lanes ${CK.pairName(CK.pair(r.lane))} are out of service. Move to another pair.</small>` : ""}
           ${CK.repeatOf(e, l, r, r.lane) ? `<small class="dk-warn">Repeat pair: already bowled lanes ${CK.pairName(CK.pair(r.lane))} in the ${esc(CK.repeatOf(e, l, r, r.lane))} squad. Move to another pair.</small>` : ""}</div>
-          ${r.avg ? "" : `<div class="dk-set" title="Needs setting before this bowler can bowl">
-            <label class="field"><span>Tour avg</span><input data-act="avg" type="number" inputmode="numeric" min="50" max="300" placeholder="Set"></label>
-            <label class="field"><span>Hdcp</span><input data-act="hcp" type="number" inputmode="numeric" value="${r.hcp != null && r.hcp !== "" ? r.hcp : ""}" placeholder="Auto"></label>
-            <label class="field"><span>Bonus pins</span><input data-act="bonus" type="number" inputmode="numeric" min="0" max="5" value="${r.bonus || 0}"></label></div>`}</div>
+          ${r.avg && !DKSET[r.member + ":" + r.squad] ? "" : ((d) => `<div class="dk-set" title="Needs setting before this bowler can bowl">
+            <label class="field"><span>Tour avg</span><input data-set="avg" type="number" inputmode="numeric" min="50" max="300" placeholder="Set" value="${esc(String(d.avg ?? (r.avg || "")))}"></label>
+            <label class="field"><span>Hdcp</span><input data-set="hcp" type="number" inputmode="numeric" value="${esc(String(d.hcp ?? (r.hcp != null && r.hcp !== "" ? r.hcp : "")))}" placeholder="Auto"></label>
+            <label class="field"><span>Bonus pins</span><input data-set="bonus" type="number" inputmode="numeric" min="0" max="5" value="${esc(String(d.bonus ?? (r.isNew ? 0 : r.bonus || 0)))}"></label>
+            <button type="button" class="btn btn-primary dk-setsave" data-setsave>Save</button></div>`)(DKSET[r.member + ":" + r.squad] || {})}</div>
         <div class="dk-ctl">
           <label class="field"><span>Lane</span><select data-act="lane" ${r.paid ? "" : "disabled"}>${r.paid ? laneOpts(r) : `<option>After paid</option>`}</select></label>
           <div class="field dk-with"><span>Bowl with${wmax > 1 ? ` (up to ${wmax})` : ""}</span><div class="dk-with2" style="--n:${wmax}">${Array.from({ length: wmax }, (_, i) => `<select data-act="with" data-i="${i}" aria-label="Bowl with ${i + 1}" ${i && !CK.friends(r.friend)[i - 1] ? "disabled" : ""}>${withOpts(r, i)}</select>`).join("")}</div></div>
@@ -4216,6 +4218,15 @@ function wireDesk() {
     }
     $("#dk-body").querySelectorAll(".dk-row:not(.locked)").forEach(row => {
       const r = () => { const L = CK.list(e); return [L, L.find(x => x.member === row.dataset.k && x.squad === sq)]; };
+      // Tour avg / Hdcp / Bonus pins: typed values are kept as a draft (so a refresh doesn't wipe them) until Save.
+      const dk = () => row.dataset.k + ":" + sq;
+      row.querySelectorAll("[data-set]").forEach(el => el.addEventListener("input", () => { DKSET[dk()] = Object.assign(DKSET[dk()] || {}, { [el.dataset.set]: el.value }); }));
+      const sv = row.querySelector("[data-setsave]");
+      if (sv) sv.addEventListener("click", () => { const [L, me] = r(); if (!me) return; const v = k => row.querySelector(`[data-set="${k}"]`).value.trim();
+        me.avg = Number(v("avg")) || null; me.hcp = v("hcp") === "" ? null : Math.round(+v("hcp")); me.bonus = Math.max(0, Math.min(5, Math.round(+v("bonus") || 0)));
+        const nm = CK.newMembers(), x = nm.find(m => m.member === me.member); if (x) { Object.assign(x, { avg: me.avg, hcp: me.hcp, bonus: me.bonus }); CK.put("9tap-newmembers", nm); }
+        delete DKSET[dk()]; CK.save(e, L); draw();
+        msg(me.avg ? `${me.first} ${me.last} saved: average ${me.avg}, handicap ${CK.rh(me)}, ${me.bonus || 0} bonus pins.` : `${me.first} ${me.last} saved. Their average still needs setting before they can bowl.`); });
       row.querySelector("[data-del]").addEventListener("click", () => {
         const [L, me] = r(); if (!me || !confirm(`Remove ${me.first} ${me.last} from the ${e.squads[sq]} squad?${me.lane ? ` Lane ${me.lane} gets their spot back.` : ""}`)) return;
         CK.save(e, L.filter(x => x !== me));
@@ -4233,14 +4244,6 @@ function wireDesk() {
           if (!f) msg(`Noted: ${me.first} ${me.last} wants to bowl with ${CK.friends(me.friend).join(" and ")}. They go on the same lane once they're checked in for this squad and paid.`);
           else if (!me.paid) msg(`Noted: ${me.first} ${me.last} goes on ${f.first} ${f.last}'s lane after paying.`);
           else { const n = CK.pick(e, sq, L, me, f), rp = CK.repeatOf(e, L, me, f.lane); if (rp) msg(`${me.first} ${me.last} already bowled lanes ${CK.pairName(CK.pair(f.lane))} in the ${rp} squad today. Pick a different pair, or use the Lane box to override.`); else if (n && Math.ceil(n / 2) === Math.ceil(f.lane / 2)) { me.lane = n; msg(`${me.first} ${me.last} is now on lane ${n}, ${n === f.lane ? "the same lane" : "the same pair"} as ${f.first} ${f.last}.`); } else msg(`That lane is full. Move someone else off it first, or raise the limit in Tournament setup.`); } }
-        if (act === "avg" || act === "hcp" || act === "bonus") {
-          if (act === "avg") me.avg = Number(el.value) || null;
-          if (act === "hcp") me.hcp = el.value.trim() === "" ? null : Math.round(+el.value);
-          if (act === "bonus") me.bonus = Math.max(0, Math.min(5, Math.round(+el.value || 0)));
-          const nm = CK.newMembers(), x = nm.find(m => m.member === me.member); if (x) { Object.assign(x, { avg: me.avg, hcp: me.hcp, bonus: me.bonus }); CK.put("9tap-newmembers", nm); }
-          if (act !== "avg" && !me.avg) { CK.save(e, L); return; } // keep the boxes open until the average is in
-          if (act === "avg" && me.avg) msg(`${me.first} ${me.last}: average ${me.avg}, handicap ${CK.rh(me)}, ${me.bonus || 0} bonus pins.`);
-        }
         if (act === "paid") {
           if (el.checked) { const n = CK.payIn(e, L, me), f = CK.friendOf(L, sq, me.friend, me); msg(n ? `${me.first} ${me.last} paid${CK.owes(e, me).known ? " " + owe(me) : ""}: lane ${n}${f && f.lane && CK.pair(f.lane) === CK.pair(n) ? `, same ${f.lane === n ? "lane" : "pair"} as ${f.first} ${f.last}` : ""}.` : `${me.first} ${me.last} paid, but every lane is full. Raise the limit in Tournament setup, then pick a lane.`); }
           else if (!confirm(`Mark ${me.first} ${me.last} as NOT paid? They lose lane ${me.lane || "–"} and any scores won't count until they pay.`)) { el.checked = true; return; }
@@ -4276,6 +4279,7 @@ function wireDesk() {
   window.addEventListener("storage", onStore);
 }
 /* ---- Live standings (#live public, #standings staff) and TV display (#tv) ---- */
+const DKSET = {}; // Desk: unsaved Tour avg / Hdcp / Bonus pins drafts, by member:squad
 const LIVE = { sq: null, tvTimer: 0, tvScroll: 0 };
 function liveRows(e, sq, given) {
   const ng = SC.games(e), rows = given || SC.board(e, sq);
