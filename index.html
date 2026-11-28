@@ -4792,6 +4792,14 @@ STAFF.load().finally(route);
 // Results, Wall, Jackpot Winners, BOTY and recaps come from the sheet: when its history changed, a public page opens again (at most twice a visit) to show it.
 SHEET.refreshHist().then(ch => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!ch || STAFF.views.includes(v)) return; let n = 0; try { n = +sessionStorage.getItem("9tap-sheet-reload") || 0; } catch (_) {}
   if (n < 2) { try { sessionStorage.setItem("9tap-sheet-reload", n + 1); } catch (_) {} location.reload(); } });
+// A page left open (Desk, TV, phones) picks up a new version of the site on its own: every 2 minutes it asks the server
+// whether the page changed and reloads when it did, unless someone is typing or has unsaved Desk boxes.
+(function autoUpdate() { if (!/^https?:/.test(location.protocol)) return; let tag = null;
+  const look = () => fetch(location.pathname, { method: "HEAD", cache: "no-store" }).then(r => r.headers.get("etag") || r.headers.get("last-modified")).catch(() => null);
+  look().then(t => { tag = t; });
+  setInterval(() => { if (document.hidden) return; look().then(t => { if (!t || !tag || t === tag) return;
+    const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+    if (typing || (typeof DKSET === "object" && Object.keys(DKSET).length)) return; location.reload(); }); }, 120000); })();
 SHEET.flush(); SHEET.refresh().then(changed => { SHEET.startDay(); POTS.load(); const v = (location.hash || "#home").slice(1).split("/")[0];
   if (changed && !STAFF.views.includes(v)) route(); const b = document.getElementById("su-sheet"); if (b && SHEET.drawBox) SHEET.drawBox(); });
 </script>
