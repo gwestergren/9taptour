@@ -1580,16 +1580,19 @@ const SHEET = {
     return M.map(r => ({ member: String(r["Member #"] || "").trim(), first: String(r["First name"] || "").trim(), last: String(r["Last name"] || "").trim(), full: String(r["Full name"] || "").trim() }))
       .map(r => Object.assign(r, { full: r.full || (r.first + " " + r.last).trim() })).filter(r => r.full); },
   members() { const M = (SHEET.get(SHEET.CACHE, {}).data || {}).Members || [];
-    return M.filter(r => String(r["Member #"] || "").trim()).map(r => ({ member: String(r["Member #"]).trim(), first: r["First name"] || "", last: r["Last name"] || "", city: r.City || "",
+    return M.filter(r => String(r["Member #"] || "").trim() || String(r["Last name"] || r["First name"] || "").trim()).map(r => ({ member: String(r["Member #"] || "").trim() || SHEET.sid(r["First name"], r["Last name"]), first: r["First name"] || "", last: r["Last name"] || "", city: r.City || "",
       avg: +r.Average || 0, bonus: +r["Bonus pins"] || 0, hcp: null, nick: SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) })); },
   ready() { return SHEET.members().length >= 1; },
+  // A member with no Member # yet (Greg, Nov 28: everyone can check in) gets a stand-in id from their name. It never goes in the sheet's Member # column.
+  sid(first, last) { return "n-" + (String(first || "") + " " + String(last || "")).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""); },
+  num(id) { const v = String(id == null ? "" : id).trim(); return /^n-/.test(v) ? "" : v; },
   yes: v => v ? "Yes" : "",
   sqTime(e, i) { const c = CFG.get(e); return CFG.normT((c.squads || [])[i] || (e.squads || [])[i] || ""); },
   // Check-ins tab: "Handicap" is always worked out from the average with the Setup -> Tour formula (never set by hand; Greg, Nov 28).
-  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": r.member, "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": r.avg ? CK.hcp(r.avg) : "",
+  ckOut(r, e) { return { "Squad": r.squad + 1, "Squad time": e ? SHEET.sqTime(e, r.squad) : "", "Member #": SHEET.num(r.member), "First name": r.first, "Last name": r.last, "Average": r.avg || "", "Handicap": r.avg ? CK.hcp(r.avg) : "",
     "Bonus pins": r.bonus || "", "New member": SHEET.yes(r.isNew), "Lane": r.lane || "", "9-Tap Jackpot": SHEET.yes(r.jackpot), "Progressive": r.prog || "", "Bowl with": r.friend || "",
     "Checked in by": r.via || "", "Paid": SHEET.yes(r.paid), "Sample": r.sample ? "Sample" : "", "Checked in at": r.at ? new Date(r.at).toISOString() : "" }; },
-  ckIn(x) { return { member: String(x["Member #"]), first: x["First name"], last: x["Last name"], city: x.City, avg: +x.Average || 0, bonus: +x["Bonus pins"] || 0,
+  ckIn(x) { return { member: String(x["Member #"] == null ? "" : x["Member #"]).trim() || SHEET.sid(x["First name"], x["Last name"]), first: x["First name"], last: x["Last name"], city: x.City, avg: +x.Average || 0, bonus: +x["Bonus pins"] || 0,
     hcp: null, isNew: !!x["New member"], squad: Math.max(0, (+x.Squad || 1) - 1), lane: +x.Lane || null, pos: "",
     jackpot: !!x["9-Tap Jackpot"], prog: x.Progressive === "" ? 0 : (isNaN(+x.Progressive) ? x.Progressive : +x.Progressive), friend: x["Bowl with"] || "",
     via: x["Checked in by"] || "", sample: !!String(x.Sample || "").trim(), paid: /^(y|yes|true|1|x|paid)/i.test(String(x.Paid || "").trim()), at: Date.parse(x["Checked in at"]) || Date.now() }; },
@@ -1599,7 +1602,7 @@ const SHEET = {
     // Staff send only what changed, so a bowler's phone check-in that just reached the sheet is never wiped out.
     if (SHEET.key()) { const out = r => SHEET.ckOut(r, e), was = new Map((old || []).map(r => [r.member + ":" + r.squad, JSON.stringify(out(r))]));
       const rows = l.filter(r => was.get(r.member + ":" + r.squad) !== JSON.stringify(out(r))).map(out);
-      const removed = (old || []).filter(o => !l.some(r => r.member === o.member && r.squad === o.squad)).map(o => ({ "Member #": o.member, "Squad": o.squad + 1 }));
+      const removed = (old || []).filter(o => !l.some(r => r.member === o.member && r.squad === o.squad)).map(o => ({ "Member #": SHEET.num(o.member), "First name": o.first, "Last name": o.last, "Squad": o.squad + 1 }));
       if (rows.length || removed.length) SHEET.send({ action: "saveCheckins", date: e.date, rows, removed }); return; }
     // A bowler's phone keeps its check-in in a small outbox until the sheet says it's saved, and tries again every 15 seconds.
     const ob = SHEET.get(SHEET.PHONE, []).filter(x => x.date >= TODAY_ISO);
@@ -1617,7 +1620,7 @@ const SHEET = {
   saveScores(e, sq, v) {
     if (!SHEET.ready()) return;
     const ros = SC.roster(e, sq), rows = Object.entries(v.scores || {}).map(([id, g]) => { const b = ros.find(x => x.id === id); if (!b) return null;
-      return { "Lane": b.lane, "Member #": b.member || "", "Bowler": b.name, "Entry id": id, "Game 1": g[0] ?? "", "Game 2": g[1] ?? "", "Game 3": g[2] ?? "", "Game 4": g[3] ?? "", "Sample games": ((v.sample || {})[id] || []).map(x => x + 1).join(", ") }; }).filter(Boolean);
+      return { "Lane": b.lane, "Member #": SHEET.num(b.member), "Bowler": b.name, "Entry id": id, "Game 1": g[0] ?? "", "Game 2": g[1] ?? "", "Game 3": g[2] ?? "", "Game 4": g[3] ?? "", "Sample games": ((v.sample || {})[id] || []).map(x => x + 1).join(", ") }; }).filter(Boolean);
     SHEET.send({ action: "saveScores", id: "sc" + e.date + ":" + sq, date: e.date, squad: sq + 1, squadTime: SHEET.sqTime(e, sq), rows, by: (STAFF.me && STAFF.me.userDetails) || "staff" });
   },
   finalize(e, r) { if (SHEET.ready() && !CK.list(e).some(x => x.sample)) SHEET.send({ action: "finalize", id: "fin" + e.date, date: e.date, result: { where: r.where, city: r.city, name: r.name, total: r.total, won: r.won, entries: r.entries, paid: r.paid, lowCash: r.lowCash, rows: r.rows } }); },
@@ -3600,7 +3603,7 @@ const CK = {
   // Save a member's details (staff Bowlers page). Sample members get an override; added members are edited in place.
   // Today's check-ins (and the last tournament's) pick up the change so the Desk, scores and standings agree.
   saveMember(m) {
-    if (SHEET.ready()) SHEET.send({ action: "saveMember", id: "m" + m.member, member: { "Member #": m.member, "First name": m.first, "Last name": m.last, "Average": m.avg || "", "Bonus pins": m.bonus || "" } });
+    if (SHEET.ready()) SHEET.send({ action: "saveMember", id: "m" + m.member, member: { "Member #": SHEET.num(m.member), "First name": m.first, "Last name": m.last, "Average": m.avg || "", "Bonus pins": m.bonus || "" } });
     const nm = CK.newMembers(), i = nm.findIndex(x => x.member === m.member), keep = { first: m.first, last: m.last, city: m.city, avg: m.avg, bonus: m.bonus };
     if (i >= 0) { Object.assign(nm[i], keep); CK.put("9tap-newmembers", nm); }
     else if (CK._m.some(x => x.member === m.member)) { const ed = CK.get("9tap-member-edits", {}); ed[m.member] = keep; CK.put("9tap-member-edits", ed); }
@@ -3611,6 +3614,7 @@ const CK = {
   get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (_) { return d; } },
   put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
   newMembers() { return CK.get("9tap-newmembers", []); },
+  tag(m) { const n = SHEET.num(m && m.member); return n ? "#" + esc(n) : "No member # yet"; },
   hcp(avg) { if (!avg) return 0; const h = TOUR.hc(); return Math.trunc((h.base - Math.max(h.min || 0, avg)) * h.pct / 100); },
   key(e) { return `9tap-checkins:${e.date}`; },
   list(e) { return CK.get(CK.key(e), []).map(r => { if (!r.paid) r.lane = null; return r; }); }, // no lane until paid
@@ -3621,7 +3625,7 @@ const CK = {
     const all = CK.members();
     if (/^[a-z]?\d+$/.test(q)) return all.filter(m => m.member.toLowerCase().startsWith(q)).slice(0, 6);
     const t = q.split(/[\s,]+/).filter(Boolean);
-    return all.filter(m => t.every(w => (m.first + " " + m.last).toLowerCase().split(" ").some(p => p.startsWith(w)))).sort((a, b) => a.last.localeCompare(b.last)).slice(0, 6);
+    return all.filter(m => t.every(w => (m.first + " " + m.last + " " + (m.nick || "")).toLowerCase().split(/[\s-]+/).some(p => p.startsWith(w)))).sort((a, b) => a.last.localeCompare(b.last)).slice(0, 6);
   },
   // Bowlers on each lane: the sample squad already on the rover page plus self check-ins.
   counts(e, sq, l, skip) {
@@ -3704,15 +3708,15 @@ const CK = {
   rows(e, sq) {
     const head = ["Date","Tournament","Squad","Member #","Last","First","Average","Handicap","Bonus pins","Lane","Jackpot","Progressive","New member","Paid","Checked in"];
     const t = d => new Date(d).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-    return [head].concat(CK.list(e).filter(r => sq == null || r.squad === sq).map(r => [shortDate(e.date), e.center, e.squads[r.squad], r.member, r.last, r.first, r.avg || "", CK.rh(r), r.bonus, r.lane ? r.lane + r.pos : "", r.jackpot ? 4 : 0, r.prog, r.isNew ? "Y" : "", r.paid ? "Y" : "", t(r.at)]));
+    return [head].concat(CK.list(e).filter(r => sq == null || r.squad === sq).map(r => [shortDate(e.date), e.center, e.squads[r.squad], SHEET.num(r.member), r.last, r.first, r.avg || "", CK.rh(r), r.bonus, r.lane ? r.lane + r.pos : "", r.jackpot ? 4 : 0, r.prog, r.isNew ? "Y" : "", r.paid ? "Y" : "", t(r.at)]));
   },
   card(e, m, r) {
     const f = (k, v, cls = "") => `<div class="ck-f ${cls}"><span>${k}</span><b>${v}</b></div>`;
     return `<div class="ck-card">
-      <div class="ck-card-top"><img src="img/tour-logo.png" alt="" width="44" height="36"><div><b>${esc(m.last)}, ${esc(m.first)}</b><span>#${esc(m.member)}</span></div></div>
+      <div class="ck-card-top"><img src="img/tour-logo.png" alt="" width="44" height="36"><div><b>${esc(m.last)}, ${esc(m.first)}</b><span>${CK.tag(m)}</span></div></div>
       <div class="ck-grid">
         ${r ? f("Date", shortDate(e.date)) + f("Tournament", esc(e.center)) + f("Squad time", esc(e.squads[r.squad])) + f("Starting lane", r.lane ? `<span class="num">${r.lane}${r.pos}</span>` : r.paid ? "At the desk" : "After you pay", "lane") : ""}
-        ${f("Membership #", `<span class="num">${esc(m.member)}</span>`)}
+        ${f("Membership #", SHEET.num(m.member) ? `<span class="num">${esc(m.member)}</span>` : "Not yet (ask at the desk)")}
         ${f("Average", m.avg ? `<span class="num">${m.avg}</span>` : "Set at desk")}
         ${f("Handicap", `<span class="num">${CK.rh(m)}</span>`)}
         ${f("Bonus pins", `<span class="num">${m.bonus || 0}</span>`)}
@@ -4075,7 +4079,7 @@ function wireCheckin() {
       const hits = () => {
         const q = $("#ck-q").value, h = CK.find(q);
         $("#ck-hits").innerHTML = !q.trim() ? `<p class="meta">Your membership # is on your Tour card, or just type your last name.</p>`
-          : h.length ? h.map(m => `<button type="button" class="ck-hit" data-m="${esc(m.member)}"><b>${esc(m.last)}, ${esc(m.first)}</b><span>#${esc(m.member)} · Avg ${m.avg || "pending"}</span></button>`).join("")
+          : h.length ? h.map(m => `<button type="button" class="ck-hit" data-m="${esc(m.member)}"><b>${esc(m.last)}, ${esc(m.first)}</b><span>${CK.tag(m)} · Avg ${m.avg || "pending"}</span></button>`).join("")
           : `<p class="meta">No member matches “${esc(q)}”. Check the spelling, or create a membership below.</p>`;
       };
       $("#ck-q").addEventListener("input", hits);
@@ -4253,7 +4257,7 @@ function wireDesk() {
         <button type="button" class="dk-del" data-del aria-label="Remove ${esc(r.first)} ${esc(r.last)} from this squad" title="Remove from this squad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
         <span class="sc-lane dk-lane">${r.lane ? r.lane + r.pos : "–"}</span>
         <div class="dk-who"><div class="dk-whomain"><b>${esc(r.first)} ${esc(r.last)}</b> ${r.paid ? "" : `<span class="tag dk-owe">Not paid · owes ${owe(r)}</span>`} ${r.sample ? `<span class="tag">Sample</span>` : ""} ${CK.reentry(e, r, l) ? `<span class="tag">Re-entry</span>` : ""} ${r.isNew ? `<span class="tag">New member</span>` : ""}
-          <small>#${esc(r.member)}${r.avg ? ` · Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : ` · <b class="dk-need">Average not set yet</b>`}</small>
+          <small>${CK.tag(r)}${r.avg ? ` · Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : ` · <b class="dk-need">Average not set yet</b>`}</small>
           <small>${r.via === "desk" ? "Checked in at the desk · " : "Self check-in · "}${r.friend ? `Wants to bowl with ${esc(CK.friends(r.friend).join(" and "))}` : "No friend request"}</small>${grp(r) ? `<small class="dk-grpline">${esc(grp(r))}</small>` : ""}
           ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).lim} per lane. Move someone to another lane.</small>` : ""}
           ${r.paid && r.lane && CFG.down(cf).includes(r.lane) ? `<small class="dk-warn">Lanes ${CK.pairName(CK.pair(r.lane))} are out of service. Move to another pair.</small>` : ""}
@@ -4326,7 +4330,7 @@ function wireDesk() {
   const hits = () => {
     const q = $("#dk-q").value, L = CK.list(e), h = CK.find(q);
     if (q.trim() && CK.locked(e, CK.deskSq)) { $("#dk-hits").innerHTML = `<p class="meta dk-need">The ${esc(e.squads[CK.deskSq])} squad is closed. Reopen it to add a bowler.</p>`; return; }
-    $("#dk-hits").innerHTML = !q.trim() ? "" : h.length ? h.map(m => { const inn = L.some(r => r.member === m.member && r.squad === CK.deskSq); return `<button type="button" class="ck-hit" data-m="${esc(m.member)}" ${inn ? "disabled" : ""}><b>${esc(m.last)}, ${esc(m.first)}</b><span>#${esc(m.member)} · Avg ${m.avg || "pending"}${inn ? " · already checked in" : ""}</span></button>`; }).join("") : `<p class="meta">No member matches “${esc(q)}”.</p>`;
+    $("#dk-hits").innerHTML = !q.trim() ? "" : h.length ? h.map(m => { const inn = L.some(r => r.member === m.member && r.squad === CK.deskSq); return `<button type="button" class="ck-hit" data-m="${esc(m.member)}" ${inn ? "disabled" : ""}><b>${esc(m.last)}, ${esc(m.first)}</b><span>${CK.tag(m)} · Avg ${m.avg || "pending"}${inn ? " · already checked in" : ""}</span></button>`; }).join("") : `<p class="meta">No member matches “${esc(q)}”.</p>`;
   };
   $("#dk-q").addEventListener("input", hits);
   $("#dk-hits").addEventListener("click", ev => { const b = ev.target.closest("[data-m]"); if (!b || b.disabled) return; const m = CK.members().find(x => x.member === b.dataset.m), { r } = CK.checkIn(e, m, CK.deskSq, { jackpot: false, prog: 0, friend: "", desk: true }); $("#dk-q").value = ""; hits(); msg(`${m.first} ${m.last} checked in for ${e.squads[CK.deskSq]}. Tick Paid when they pay to give them a lane.`); draw(); $("#dk-q").focus(); });
@@ -4388,7 +4392,7 @@ TV.pull = e => { if (TV.busy) return Promise.resolve(); TV.busy = true;
   }).catch(() => { TV.err = true; }).finally(() => { TV.busy = false; }); };
 TV.rows = e => {
   const ng = SC.games(e), mem = SHEET.members(), cks = ((TV.data || {})["Check-ins"] || []).map(SHEET.ckIn), rows = [];
-  ((TV.data || {}).Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1), num = String(x["Member #"] || "").trim();
+  ((TV.data || {}).Scores || []).forEach(x => { const sq = Math.max(0, (+x.Squad || 1) - 1), num = String(x["Member #"] || "").trim() || String(x["Entry id"] || "").replace(/^ck-/, "");
     const arr = [x["Game 1"], x["Game 2"], x["Game 3"], x["Game 4"]].map(g => g === "" || g == null || isNaN(+g) ? null : +g).slice(0, ng);
     const c = SC.counted(arr, ng); if (!c.n) return;
     const ck = cks.find(r => r.member === num && r.squad === sq), nm = String(x.Bowler || "").trim();

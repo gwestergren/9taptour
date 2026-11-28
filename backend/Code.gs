@@ -142,7 +142,8 @@ const ACTIONS = {
   // Staff save changes to a day's check-ins (Desk changes lanes, removes bowlers, marks paid...).
   // Only the bowlers sent are replaced and only those in "removed" are deleted, so check-ins from phones are kept.
   saveCheckins(b) {
-    const key = r => String(r['Member #']) + ':' + String(r['Squad']);
+    // A bowler with no Member # yet is matched by name (Greg, Nov 28: every member can check in).
+    const key = r => (String(r['Member #'] == null ? '' : r['Member #']).trim() || 'n:' + (String(r['First name'] || '') + ' ' + String(r['Last name'] || '')).trim().toLowerCase()) + ':' + String(r['Squad']);
     const touch = new Set((b.rows || []).concat(b.removed || []).map(key));
     const H = hcpRule();
     replaceWhere('Check-ins', x => x['Date'] === b.date && touch.has(key(x)), rowsFor(b.rows, b.date).map(r => fillHdcp(r, H)));
