@@ -1480,7 +1480,9 @@ const SHEET = {
     const q = SHEET.get(SHEET.QUEUE, []); if (!q.length || !SHEET.key()) return Promise.resolve(true);
     const b = q[0];
     return fetch(SHEET.URL, { method: "POST", body: JSON.stringify(Object.assign({}, b, { key: SHEET.key() })) }).then(r => r.json()).then(j => {
-      if (!j.ok) { SHEET.err = j.error || "Not saved"; if (/Staff key/.test(SHEET.err)) return false; }
+      if (!j.ok) { SHEET.err = j.error || "Not saved"; if (/Staff key/.test(SHEET.err)) return false;
+        // A busy sheet (another save holding it) is tried again on the next send, up to 5 times, instead of being dropped.
+        const q2 = SHEET.get(SHEET.QUEUE, []); if (q2[0] && (q2[0].tries || 0) < 5) { q2[0].tries = (q2[0].tries || 0) + 1; SHEET.set(SHEET.QUEUE, q2); setTimeout(SHEET.flush, 4000); return false; } }
       SHEET.set(SHEET.QUEUE, SHEET.get(SHEET.QUEUE, []).slice(1)); SHEET.status = "ok"; return SHEET._run();
     }).catch(e => { SHEET.status = "offline"; SHEET.err = String(e && e.message || e); return false; });
   },
@@ -1598,7 +1600,7 @@ const SHEET = {
   // Desk, check-in, scores, standings and TV keep the next (and last) tournament's check-ins and scores in step.
   startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!SHEET.ready() || document.hidden) return;
       if (!["desk", "checkin", "scores", "standings", "live", "bowlers", "data"].includes(v)) return; // the TV reads the sheet itself (TV.pull)
-      SHEET.sendPhone();
+      SHEET.sendPhone(); if (SHEET.pending()) SHEET.flush(); // staff saves that didn't get through (offline, busy sheet) go again
       [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x)); };
     SHEET._day = setInterval(tick, 15000); window.addEventListener("hashchange", tick); tick(); },
   // Setup panel: connect this device to the sheet with the staff key (until staff sign-in carries it for us).
