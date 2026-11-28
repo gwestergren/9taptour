@@ -164,12 +164,14 @@ const ACTIONS = {
     if (b.center) { sch['Venue'] = b.center; if (b.city) sch['City'] = b.city; }
     if ((s.squads || []).length) sch['Squad times'] = s.squads.join(', ');
     if (Object.keys(sch).length > 1) upsert('Schedule', 'Date', b.date, sch);
-    upsert('Tournaments', 'Date', b.date, {
+    upsert('Tournaments', 'Date', b.date, Object.assign({
       'Date': b.date, 'Games bowled': s.games, 'Games that count': s.count,
-      'Check-in open': s.open ? 'Yes' : '', 'Closed squads': (s.closed || []).map(i => i + 1).join(', '),
-      'Squads opened early': (s.forced || []).map(i => i + 1).join(', '), 'Lanes out of service': (s.down || []).join(', '), 'Setup confirmed at': b.confirmed ? (s.confirmedAt || new Date().toISOString()) : '',
+      'Lanes out of service': (s.down || []).join(', '), 'Setup confirmed at': b.confirmed ? (s.confirmedAt || new Date().toISOString()) : '',
       'Setup saved at': new Date().toISOString()
-    });
+    }, b.state === false ? {} : { // only the Desk's open / close buttons change these (b.state true); a Setup save leaves them alone
+      'Check-in open': s.open ? 'Yes' : '', 'Closed squads': (s.closed || []).map(i => i + 1).join(', '),
+      'Squads opened early': (s.forced || []).map(i => i + 1).join(', ')
+    }));
     return {};
   },
   // Saved venues (Setup's venue box). b.venues: [{ name, city, fmt }]

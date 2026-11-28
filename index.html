@@ -3278,7 +3278,8 @@ const CFG = {
       Object.assign(c, TOUR.get()); }
     c.count = Math.min(Math.max(3, c.count), c.games); return c; },
   fix(f) { if (f && ((f.max === 6 && f.overflowMax === 8) || (f.max === 5 && f.overflowMax === 6))) { f.max = 3; f.overflowMax = 4; } return f; }, // old defaults: 6 (8 when full), old HiJoy sample 5 (6)
-  put(e, v) { const ven = v && v.venue && VEN.find(v.venue); if (ven) v.venueName = ven.name; try { localStorage.setItem(CFG.key(e), JSON.stringify(v)); } catch (_) {} SHEET.send({ action: "saveSetup", id: e.date, date: e.date, center: ven ? ven.name : e.center, city: ven ? ven.city || e.city : e.city, setup: v, confirmed: !!(v && v.confirmedSig) && v.confirmedSig === CFG.sig(v) }); },
+  // state = true only from the Desk's check-in open/close buttons: other saves (Setup, venues, lanes) never change Check-in open / Closed squads in the sheet.
+  put(e, v, state) { const ven = v && v.venue && VEN.find(v.venue); if (ven) v.venueName = ven.name; try { localStorage.setItem(CFG.key(e), JSON.stringify(v)); } catch (_) {} SHEET.send({ action: "saveSetup", id: (state ? "state:" : "") + e.date, date: e.date, center: ven ? ven.name : e.center, city: ven ? ven.city || e.city : e.city, setup: v, state: !!state, confirmed: !!(v && v.confirmedSig) && v.confirmedSig === CFG.sig(v) }); },
   order(c) { const out = [], dn = CFG.down(c); for (let n = c.first; n <= c.last; n++) if (!dn.includes(n)) out.push(n); return c.dir === "down" ? out.reverse() : out; },
   // Lanes out of service for this tournament (maintenance; Greg, Nov 28). Check-in never puts anyone on them.
   down(c) { return (c.down || []).map(Number).filter(n => n >= c.first && n <= c.last).sort((a, b) => a - b); },
@@ -3578,7 +3579,7 @@ const CK = {
     return out;
   },
   locked(e, sq) { return (CFG.get(e).closed || []).includes(sq); },
-  reopen(e, sq) { const c = CFG.get(e); c.closed = (c.closed || []).filter(x => x !== sq); c.forced = (c.forced || []).filter(x => x !== sq).concat(sq); CFG.put(e, c); },
+  reopen(e, sq) { const c = CFG.get(e); c.closed = (c.closed || []).filter(x => x !== sq); c.forced = (c.forced || []).filter(x => x !== sq).concat(sq); CFG.put(e, c, true); },
   CITIES: ["Tacoma","Puyallup","Lakewood","Olympia","Port Orchard","Federal Way","Kent","Auburn","Gig Harbor","Bremerton","Everett","Lynnwood","Spanaway","Renton","Sumner","Bonney Lake","Lacey","Kenmore","Arlington","Shelton"],
   // The next tournament on the schedule (date moves on by itself), with the venue and squads saved on Setup.
   event() { return CK.eventFor(nextEvent); },
@@ -3768,11 +3769,11 @@ const CKCTL = {
         if (iss.length) { say(`The ${nm(sq)} squad can't close yet: ${iss.map(x => x.text).join("; ")}. Fix these (they're listed in red above the bowlers), then close.`); return; }
         c.closed.push(sq); }
       else if (act === "waiting") c.forced.push(sq);
-      CFG.put(e, c); route();
+      CFG.put(e, c, true); route();
       const now = CFG.status(c);
       say(act === "off" ? `Check-in is open for the ${nm(0)} squad.` : act === "open" ? `Check-in closed for the ${nm(sq)} squad.` + (now.state === "waiting" ? ` The ${nm(now.k)} squad opens on its own at ${now.at}.` : now.state === "open" ? ` The ${nm(now.k)} squad is open now.` : " That was the last squad.") : `Check-in is open for the ${nm(sq)} squad.`);
     });
-    $("#ckc-stop").addEventListener("click", () => { if (!confirm("Turn off check-in for every squad? Bowlers will see a \"not open\" note.")) return; const c = CFG.get(e); c.open = false; c.closed = []; c.forced = []; delete c.confirmedSig; delete c.confirmedAt; CFG.put(e, c); route(); say("Check-in is off. Confirm the setup again, then press Open check-in to start with the first squad."); });
+    $("#ckc-stop").addEventListener("click", () => { if (!confirm("Turn off check-in for every squad? Bowlers will see a \"not open\" note.")) return; const c = CFG.get(e); c.open = false; c.closed = []; c.forced = []; delete c.confirmedSig; delete c.confirmedAt; CFG.put(e, c, true); route(); say("Check-in is off. Confirm the setup again, then press Open check-in to start with the first squad."); });
     draw(); clearInterval(CKCTL.t); CKCTL.t = setInterval(() => { if (!draw()) clearInterval(CKCTL.t); }, 30000);
   }
 };
@@ -4191,7 +4192,9 @@ function wireCheckin() {
     }
   };
   draw();
-  const onStore = ev => { if (!document.getElementById("ck-app")) return window.removeEventListener("storage", onStore); if (ev.key === CK.key(e) && U.step === "done") draw(); };
+  const onStore = ev => { if (!document.getElementById("ck-app")) return window.removeEventListener("storage", onStore); if (ev.key !== CK.key(e)) return;
+    // A fresh list from the sheet (e.g. the Desk removed someone) redraws the page, but never while someone is typing their name.
+    const q = document.getElementById("ck-q"); if (U.step === "done" || (U.step === "find" && !(q && (q.value || document.activeElement === q)))) draw(); };
   window.addEventListener("storage", onStore);
 }
 
@@ -4347,7 +4350,7 @@ function wireDesk() {
     if (!n) { msg(`There are no sample check-ins in the ${nm} squad.`); return; } if (CK.locked(e, sq)) { msg(`The ${nm} squad is closed. Reopen it to clear its sample check-ins.`); return; }
     if (!confirm(`Remove the ${n} sample check-ins from the ${nm} squad? Real check-ins and other squads stay.`)) return; CK.clearSamples(e, sq);
     // Clearing samples starts the demo over: the setup needs confirming again (Greg, Nov 28). With nobody left, check-in goes back to off too.
-    { const y = CFG.get(e), none = !CK.list(e).length; delete y.confirmedSig; delete y.confirmedAt; if (none) { y.open = false; y.closed = []; y.forced = []; CK.deskSq = 0; } CFG.put(e, y); route();
+    { const y = CFG.get(e), none = !CK.list(e).length; delete y.confirmedSig; delete y.confirmedAt; if (none) { y.open = false; y.closed = []; y.forced = []; CK.deskSq = 0; } CFG.put(e, y, none); route();
       msg(`Cleared ${n} sample check-ins from the ${nm} squad. The setup needs confirming again${none ? " before check-in opens" : ""}.`); } });
 
   draw();
