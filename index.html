@@ -1084,6 +1084,36 @@ body.tv-mode { background: #0b1f26; }
 .tv-top { flex: none; padding: 0 3vw; background: #0b1f26; border-bottom: .4vh solid var(--maple); position: relative; z-index: 2; }
 .tv-board { table-layout: fixed; }
 .tv-top .tv-board tbody tr:last-child td { border-bottom: 0; }
+/* TV on any screen shape (Greg, Nov 29: portrait monitor in full screen). One size unit that fits the screen's shape: 1% of the height on a normal wide TV, but never more than the width allows. */
+.tv { --u: min(1vh, .56vw); }
+@media (orientation: portrait) { .tv { --u: min(1vh, 1vw); } }
+.tv-head { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0 calc(2 * var(--u)); padding: calc(1.6 * var(--u)) 3vw; border-bottom-width: calc(.6 * var(--u)); }
+.tv-head img { height: calc(6 * var(--u)); }
+.tv-head b { font-size: calc(3.4 * var(--u)); }
+.tv-head span { font-size: calc(2.2 * var(--u)); }
+.tv-clock { font-size: calc(4 * var(--u)) !important; text-align: right; }
+.tv-clock { grid-row: 1; grid-column: 3; }
+.tv-sync { position: static; grid-row: 2; grid-column: 2 / -1; justify-self: end; font-size: calc(1.3 * var(--u)); }
+.tv-fs { grid-row: 1; grid-column: 4; margin-left: 0; padding: calc(1 * var(--u)) calc(1.4 * var(--u)); font-size: calc(1.8 * var(--u)); }
+.tv-board { font-size: calc(2.8 * var(--u)); }
+.tv-board th { font-size: calc(1.9 * var(--u)); padding: calc(1.4 * var(--u)) 1vw; }
+.tv-board td { padding: calc(.7 * var(--u)) 1vw; }
+.tv-board td:nth-child(2) b { font-size: calc(3 * var(--u)); }
+.tv-board td small { font-size: calc(1.8 * var(--u)); }
+.tv-board .lv-tot b { font-size: calc(3.4 * var(--u)); }
+.tv-board td:nth-child(2) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-top { border-bottom-width: calc(.4 * var(--u)); }
+/* Soft fade where the scrolling list slides under the top 5, so no half row shows against the line */
+.tv-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(3 * var(--u))); mask-image: linear-gradient(to bottom, transparent 0, #000 calc(3 * var(--u))); }
+/* Portrait screens: Scratch, Hdcp and Bonus columns step aside (handicap + bonus are under each name); games and Total get the room */
+@media (orientation: portrait) and (min-width: 701px) {
+  .tv-board th:nth-last-child(-n+4):not(:last-child), .tv-board td:nth-last-child(-n+4):not(:last-child) { display: none; }
+  .tv-board { table-layout: auto; } .tv-board col { width: auto !important; }
+  .tv-board td:nth-child(2), .tv-board th:nth-child(2) { width: 100%; }
+  .tv-board th:first-child, .tv-board td:first-child { min-width: 6vw; }
+  .tv-board td.g, .tv-board th.g { min-width: 10vw; }
+  .tv-board th:last-child, .tv-board td:last-child { min-width: 13vw; }
+}
 .tv-board td:nth-child(2) small { display: block; line-height: 1.2; }
 @media (max-width: 700px) {
   .tv-head { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px 18px; }
