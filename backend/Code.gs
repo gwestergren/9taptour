@@ -307,7 +307,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-28l';
+const FIX_VER = 'fix-2026-11-29a';
 function runFixes() {
   let lock = null;
   try {
@@ -315,7 +315,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -814,6 +814,129 @@ function fixNames2() {
     add.push({ 'First name': parts.slice(0, parts.length - sfx).join(' '), 'Last name': parts.slice(parts.length - sfx).join(' '), 'Full name': n }); }));
   if (add.length) { appendRows('Members', add); sortMembers(ms); }
   P.setProperty('names2', '1');
+}
+// One-time (Nov 29, Greg): Members averages and bonus pins. 98 members get the average worked back from the handicap on their latest
+// result that shows one (payout sheets 11/15 and 11/22, 9taptour.com 7/12 page); where the handicap fits two or three averages
+// the higher one goes in (same handicap either way) and Notes says so. Bonus = what's left after Rule 14 took pins off for that cash.
+// Every other member with no average gets a placeholder 170-210 and 0 bonus pins (Greg: all of it is reset at the data import).
+// Only blank cells are filled; anything already typed stays.
+const MEMBER_AVGS = [
+  ["Aaron San Luis", 210, 0, "Avg from 11/15/26 hdcp 9 (could be 209-210)"],
+  ["Adam Dreller", 186, 0, "Avg from 11/15/26 hdcp 30"],
+  ["Adam Steen", 170, 4, "Avg from 11/15/26 hdcp 45 (could be 169-170)"],
+  ["Albert Huie", 196, 0, "Avg from 11/22/26 hdcp 21"],
+  ["Alex Cady", 202, 0, "Avg from 11/15/26 hdcp 16"],
+  ["Andrey Williams", 171, 2, "Avg from 11/15/26 hdcp 44"],
+  ["Andy Snow", 212, 0, "Avg from 11/22/26 hdcp 7"],
+  ["Aron Golden", 197, 0, "Avg from 11/15/26 hdcp 20"],
+  ["Ben Madsen", 192, 3, "Avg from 11/15/26 hdcp 25"],
+  ["Bill Sprinkle", 180, 0, "Avg from 11/15/26 hdcp 36 (could be 179-180)"],
+  ["Bob Rouse", 184, 0, "Avg from 11/15/26 hdcp 32"],
+  ["Brandon Parker", 182, 0, "Avg from 11/15/26 hdcp 34"],
+  ["Brian Lascala", 172, 0, "Avg from 7/12/26 hdcp 43"],
+  ["Calvin Fisher", 200, 0, "Avg from 7/12/26 hdcp 18 (could be 199-200)"],
+  ["Cesar Lim", 202, 0, "Avg from 11/22/26 hdcp 16"],
+  ["Charles Clarke", 193, 0, "Avg from 7/12/26 hdcp 24"],
+  ["Chris Fly", 192, 0, "Avg from 11/22/26 hdcp 25"],
+  ["Chuck Marshall", 190, 0, "Avg from 11/15/26 hdcp 27 (could be 189-190)"],
+  ["Cliff Taimanglo", 188, 0, "Avg from 11/15/26 hdcp 28"],
+  ["Cory Pagdilao", 142, 3, "Avg from 7/12/26 hdcp 70"],
+  ["Crisanta Williams", 152, 1, "Avg from 11/15/26 hdcp 61"],
+  ["Dale Coleman", 190, 1, "Avg from 11/15/26 hdcp 27 (could be 189-190)"],
+  ["Dale Roberts Jr", 162, 0, "Avg from 11/22/26 hdcp 52"],
+  ["Dare Edosoman", 208, 0, "Avg from 11/22/26 hdcp 10"],
+  ["David Pettengill", 176, 0, "Avg from 11/15/26 hdcp 39"],
+  ["David Suom", 161, 0, "Avg from 7/12/26 hdcp 53"],
+  ["David Wade", 185, 0, "Avg from 11/15/26 hdcp 31"],
+  ["Dennis Latham", 181, 0, "Avg from 11/15/26 hdcp 35"],
+  ["Earl Kleist", 210, 0, "Avg from 11/15/26 hdcp 9 (could be 209-210)"],
+  ["Elmier Prado", 221, 0, "Avg from 11/22/26 hdcp 0 (could be 219-221)"],
+  ["Ernie Jones", 154, 4, "Avg from 11/15/26 hdcp 59"],
+  ["Frank Cruz Jr.", 198, 0, "Avg from 7/12/26 hdcp 19"],
+  ["Freddie DeGuzman", 205, 2, "Avg from 11/22/26 hdcp 13"],
+  ["Greg Burdsall", 214, 0, "Avg from 11/22/26 hdcp 5"],
+  ["Greg Martinez", 176, 2, "Avg from 11/15/26 hdcp 39"],
+  ["Greg Westergren", 196, 0, "Avg from 7/12/26 hdcp 21"],
+  ["Helen Salagan", 185, 0, "Avg from 11/22/26 hdcp 31"],
+  ["Irene Balane", 177, 0, "Avg from 11/22/26 hdcp 38"],
+  ["Jacob Phillips", 186, 0, "Avg from 11/15/26 hdcp 30"],
+  ["James Black", 212, 1, "Avg from 11/22/26 hdcp 7"],
+  ["James Mitchell", 192, 0, "Avg from 7/12/26 hdcp 25"],
+  ["James Walters Jr", 193, 0, "Avg from 11/22/26 hdcp 24"],
+  ["Jeremy Lanouette", 205, 0, "Avg from 11/15/26 hdcp 13"],
+  ["Jerry Smith", 181, 0, "Avg from 11/22/26 hdcp 35"],
+  ["Joe McDowell", 204, 0, "Avg from 11/22/26 hdcp 14"],
+  ["Joel Brown", 183, 0, "Avg from 11/15/26 hdcp 33"],
+  ["John Hart", 190, 0, "Avg from 11/15/26 hdcp 27 (could be 189-190)"],
+  ["Johnny Seng", 190, 0, "Avg from 11/15/26 hdcp 27 (could be 189-190)"],
+  ["Joseph Benaso", 197, 1, "Avg from 11/22/26 hdcp 20"],
+  ["Joseph Frank III", 188, 0, "Avg from 11/15/26 hdcp 28"],
+  ["Joshua Brown", 206, 0, "Avg from 7/12/26 hdcp 12"],
+  ["Kahlee Barrio", 166, 3, "Avg from 11/15/26 hdcp 48"],
+  ["Kalym Henry", 223, 0, "Avg from 7/12/26 hdcp -2"],
+  ["Kannha Tong", 182, 1, "Avg from 11/22/26 hdcp 34"],
+  ["Karl Helbich", 191, 0, "Avg from 7/12/26 hdcp 26"],
+  ["Keo Sai", 168, 2, "Avg from 7/12/26 hdcp 46"],
+  ["Kevin Mock", 195, 1, "Avg from 11/15/26 hdcp 22"],
+  ["Kris Koepke", 194, 0, "Avg from 11/15/26 hdcp 23"],
+  ["Leann Schroeder", 198, 0, "Avg from 7/12/26 hdcp 19"],
+  ["Leo Aguiling", 192, 0, "Avg from 11/15/26 hdcp 25"],
+  ["Leroy Cofield", 187, 0, "Avg from 7/12/26 hdcp 29"],
+  ["Leticia Salazar", 163, 0, "Avg from 7/12/26 hdcp 51"],
+  ["Li'i Kalima-Marion", 208, 0, "Avg from 11/15/26 hdcp 10"],
+  ["Librado Sabado", 200, 0, "Avg from 11/22/26 hdcp 18 (could be 199-200)"],
+  ["Margie Victor", 164, 0, "Avg from 11/15/26 hdcp 50"],
+  ["Marilyn Mateo", 178, 0, "Avg from 7/12/26 hdcp 37"],
+  ["Marshall Carter", 180, 0, "Avg from 11/22/26 hdcp 36 (could be 179-180)"],
+  ["Mary Bridgman", 191, 0, "Avg from 7/12/26 hdcp 26"],
+  ["Michael Hopfner", 183, 0, "Avg from 11/22/26 hdcp 33"],
+  ["Michael Miller", 188, 0, "Avg from 7/12/26 hdcp 28"],
+  ["Miles Nerona", 212, 0, "Avg from 11/22/26 hdcp 7"],
+  ["Naomi Krissak", 166, 0, "Avg from 7/12/26 hdcp 48"],
+  ["Neil Adamos", 215, 1, "Avg from 11/22/26 hdcp 4"],
+  ["Nicholas Pagdilao", 171, 0, "Avg from 11/22/26 hdcp 44"],
+  ["Oscar Gestoso", 194, 1, "Avg from 11/22/26 hdcp 23"],
+  ["Peter Novak", 190, 0, "Avg from 11/15/26 hdcp 27 (could be 189-190)"],
+  ["Ralph Thompson", 185, 2, "Avg from 11/15/26 hdcp 31"],
+  ["Red Mateo", 193, 0, "Avg from 7/12/26 hdcp 24"],
+  ["Rick Sandoval Jr", 166, 0, "Avg from 11/15/26 hdcp 48"],
+  ["Robert Anderson", 170, 0, "Avg from 11/15/26 hdcp 45 (could be 169-170)"],
+  ["Rolando Liscano", 183, 1, "Avg from 11/15/26 hdcp 33"],
+  ["Ron Jackson", 171, 0, "Avg from 7/12/26 hdcp 44"],
+  ["Samson Ibale", 228, 0, "Avg from 11/22/26 hdcp -7"],
+  ["Serina Reese", 182, 0, "Avg from 11/15/26 hdcp 34"],
+  ["Stephanie Lanouette", 176, 1, "Avg from 11/15/26 hdcp 39"],
+  ["Steve Taylor", 171, 0, "Avg from 11/22/26 hdcp 44"],
+  ["Steven Nolan", 193, 0, "Avg from 7/12/26 hdcp 24"],
+  ["Teddy Drake", 177, 0, "Avg from 11/22/26 hdcp 38"],
+  ["Terry Farr", 164, 0, "Avg from 11/15/26 hdcp 50"],
+  ["Thomas Donahue", 185, 0, "Avg from 11/15/26 hdcp 31"],
+  ["Todd Roney", 201, 0, "Avg from 7/12/26 hdcp 17"],
+  ["Troy Breeding", 200, 0, "Avg from 11/22/26 hdcp 18 (could be 199-200)"],
+  ["Troy Fischlin", 182, 0, "Avg from 11/15/26 hdcp 34"],
+  ["Tyler Jackson", 184, 1, "Avg from 11/22/26 hdcp 32"],
+  ["Walt Dalrymple", 183, 0, "Avg from 11/22/26 hdcp 33"],
+  ["Will Twyman", 191, 0, "Avg from 11/15/26 hdcp 26"],
+  ["Yanis Green", 221, 1, "Avg from 11/22/26 hdcp 0 (could be 219-221)"],
+  ["Young Pettengill", 174, 0, "Avg from 7/12/26 hdcp 41"]
+];
+function fixMemberAvgs() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('memberAvgs1')) return;
+  const s = sheet('Members'); ensureCols(s, ['Average', 'Bonus pins', 'Notes']);
+  const h = dataHeaders(s), n = s.getLastRow() - 1; if (n < 1) { P.setProperty('memberAvgs1', '1'); return; }
+  const cF = h.indexOf('Full name'), cA = h.indexOf('Average'), cB = h.indexOf('Bonus pins'), cN = h.indexOf('Notes');
+  const vals = s.getRange(2, 1, n, h.length).getValues(), by = {};
+  MEMBER_AVGS.forEach(a => { by[nameKey(a[0])] = a; });
+  const blank = v => v === '' || v === null;
+  vals.forEach(r => { if (blank(r[cF])) return;
+    const a = by[nameKey(r[cF])], note = a ? a[3] : 'Placeholder average (Nov 29), replaced at the data import';
+    if (!blank(r[cA])) return; // an average someone already set stays, with its bonus
+    r[cA] = a ? a[1] : 170 + Math.floor(Math.random() * 41);
+    if (blank(r[cB])) r[cB] = a ? a[2] : 0;
+    r[cN] = blank(r[cN]) ? note : r[cN] + '; ' + note; });
+  [cA, cB, cN].forEach(c => s.getRange(2, c + 1, n, 1).setValues(vals.map(r => [r[c]])));
+  fillMembersHdcp();
+  P.setProperty('memberAvgs1', '1');
 }
 // The Read me tab describes every tab as it is now.
 const README = [
