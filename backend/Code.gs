@@ -150,8 +150,17 @@ const ACTIONS = {
     return {};
   },
   // Rovers save one squad's scores. Rows: { Squad, Lane, Member #, Bowler, Game 1..4 }.
+  // b.ids (Nov 28): only those bowlers' rows change, so two rovers on one squad never erase each other's scores (Greg).
+  // A bowler with every game blank loses their row. Without b.ids (an older copy of the site) the whole squad is replaced, as before.
   saveScores(b) {
     const sq = String(b.squad);
+    if (Array.isArray(b.ids)) {
+      const ids = b.ids.map(String), eid = x => String(x['Entry id'] || ('ck-' + x['Member #'])), G = ['Game 1', 'Game 2', 'Game 3', 'Game 4'];
+      deleteWhere('Scores', x => x['Date'] === b.date && String(x['Squad']) === sq && ids.indexOf(eid(x)) >= 0);
+      appendRows('Scores', rowsFor((b.rows || []).filter(r => ids.indexOf(eid(r)) >= 0 && G.some(k => r[k] !== '' && r[k] != null)), b.date)
+        .map(r => Object.assign(r, { 'Squad': b.squad, 'Squad time': b.squadTime || '', 'Updated at': new Date().toISOString(), 'Entered by': b.by || r['Entered by'] || 'staff' })));
+      return {};
+    }
     replaceWhere('Scores', x => x['Date'] === b.date && String(x['Squad']) === sq,
       rowsFor(b.rows, b.date).map(r => Object.assign(r, { 'Squad': b.squad, 'Squad time': b.squadTime || '', 'Updated at': new Date().toISOString(), 'Entered by': b.by || r['Entered by'] || 'staff' })));
     return {};
