@@ -1932,7 +1932,6 @@ const VIEWS = {
       ${real ? `<p class="foot-note" style="margin:-8px 0 22px">Mary Bridgman tied Kris Koepke for 3rd at 798. Winnings above include Progressive Pot shares.</p>` : ""}
       <div class="toolbar">
         <h2 style="font-size:1.8rem">${c.final ? "Final standings" : "All cashers"}</h2>
-        <div class="field search"><label for="find">Find a bowler</label><input id="find" type="search" placeholder="Type a name" autocomplete="off"></div>
       </div>
       <div class="table-wrap"><table>
         <thead><tr><th>Place</th><th>Bowler</th><th class="r">Hdcp</th><th class="r">Bonus</th><th class="r">Total</th><th class="r">Prize</th></tr></thead>
@@ -3195,11 +3194,17 @@ function eventResults(c) {
 function renderAllFind(q) {
   const box = $("#all-hits"); if (!box) return; const t = q.trim().toLowerCase(); box.hidden = !t; if (!t) { box.innerHTML = ""; return; }
   const hits = [];
-  WALL().forEach(c => { const top = c.recap && c.top ? c.top.filter(r => r[0]) : [[c.name, c.total, wallWon(c) || null, "1"]];
+  // Every tournament with real results (Greg, Nov 28): the full casher list where the Tour's payout sheet or a finalized day gave one,
+  // otherwise the real top finishers from the email recap (or the winner). Sample rows are never searched.
+  HIST.list.forEach(c => { const full = c.photo === "michael-miller" ? DATA.results : (c.fullList || c.final || c.sheetFinal) && c.rows;
+    if (full) { full.forEach(r => { if (String(r[1] || "").toLowerCase().includes(t)) hits.push({ c, name: r[1], place: String(r[0]), total: r[4], won: r[5] || null }); }); return; }
+    if (!(c.champ || c.recap || c.winnerOnly || c.real)) return;
+    const top = c.recap && c.top ? c.top.filter(r => r[0]) : [[c.name, c.total, wallWon(c) || null, "1"]];
     top.forEach((r, i) => { if (r[0].toLowerCase().includes(t)) hits.push({ c, name: r[0], place: r[3] || String(i + 1), total: r[1], won: r[2] }); }); });
-  const ord = p => ({ 1: "1st", 2: "2nd", 3: "3rd" })[parseInt(p)] || (parseInt(p) ? parseInt(p) + "th" : p);
-  box.innerHTML = hits.length ? hits.map(x => `<li><a href="#results/${x.c.id}"><span class="ah-date">${esc(new Date(x.c.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}</span><span class="ah-who"><b>${esc(x.name)}</b> · ${esc(ord(x.place))} at ${esc(x.c.where)}</span><span class="ah-num">${x.total ? x.total : ""}${x.won ? ` · ${money(x.won)}` : ""}</span></a></li>`).join("")
-    : `<li class="ah-none">No top finishers named “${esc(q.trim())}” in the tournaments we have results for.</li>`;
+  hits.sort((a, b) => b.c.date.localeCompare(a.c.date) || (parseInt(a.place) || 99) - (parseInt(b.place) || 99));
+  const ord = p => { const n = parseInt(p); if (!n) return p; const k = n % 100, sfx = k > 10 && k < 14 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th"; return (/T$/.test(p) ? "tied " : "") + n + sfx; };
+  box.innerHTML = hits.length ? hits.map(x => `<li><a href="#results/${x.c.id}"><span class="ah-date">${esc(new Date(x.c.date + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }))}</span><span class="ah-who"><b>${esc(x.name)}</b> · ${esc(ord(x.place))} at ${esc(x.c.where)}</span><span class="ah-num">${[x.total || "", x.won ? money(x.won) : ""].filter(Boolean).join(" · ")}</span></a></li>`).join("")
+    : `<li class="ah-none">Nobody named “${esc(q.trim())}” cashed in the tournaments we have results for.</li>`;
 }
 function renderResults(q = "") {
   const body = $("#res-body"); if (!body) return;
@@ -4743,7 +4748,7 @@ function wire(view) {
     document.querySelectorAll(".dash .champ [data-photo]").forEach(b => b.addEventListener("click", () => openChamp(b.dataset.photo)));
     fitChampStory(); window.addEventListener("resize", fitChampStory);
   }
-  if (view === "results") { renderResults(); fitNewsletter(); $("#find").addEventListener("input", e => renderResults(e.target.value)); const af = $("#all-find"); if (af) af.addEventListener("input", () => renderAllFind(af.value)); }
+  if (view === "results") { renderResults(); fitNewsletter(); const af = $("#all-find"); if (af) af.addEventListener("input", () => renderAllFind(af.value)); }
   if (view === "bowler-of-the-year") { const bf = $("#boy-find"); if (bf) bf.addEventListener("input", () => { const t = bf.value.trim().toLowerCase(); let any = false;
     document.querySelectorAll("#boy-body tr[data-name]").forEach(r => { const hit = !t || r.dataset.name.includes(t); r.hidden = !hit; any = any || hit; });
     let none = $("#boy-none"); if (!none) { none = document.createElement("tr"); none.id = "boy-none"; none.innerHTML = '<td colspan="4" class="meta"></td>'; $("#boy-body").appendChild(none); }
