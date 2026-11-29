@@ -940,6 +940,7 @@ body.staff .jump button span { display: none; }
 .dk-ctl-ck.look-c { border-top: 8px solid var(--tone); }
 .dk-ctl-ck.look-c .ckc-tag { background: var(--tone-bg); color: var(--tone-ink); border: 1px solid var(--tone); font-size: .9rem; padding: 10px 14px; }
 .ckc-btns { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ckc-btns .btn:disabled { opacity: .45; cursor: not-allowed; } /* Open check-in waits for the setup confirmation above */
 .ckc-btns .btn { min-height: 48px; }
 .su-dot.wait { background: var(--maple); }
 .su-live { color: var(--good); }
@@ -3802,7 +3803,7 @@ const CKCTL = {
       let tone = "closed", tag = "Closed", title = "", detail = "", act = "", label = "";
       if (st.state === "off") { act = "off"; label = "Open check-in";
         if (CFG.confirmed(e)) { title = "Check-in is closed"; detail = `Bowlers can't check in on their phones yet. Opening starts with the ${nm(0)} squad.`; }
-        else { tag = "Not ready"; title = "Setup not confirmed"; detail = `Confirm the setup above, then open check-in.`; } }
+        else { tag = "Not ready"; title = "Check-in is closed"; } } // The confirm card above already says the setup needs confirming (Greg, Nov 28: no repeat).
       else if ((c.closed || []).includes(sq)) { act = "reopen"; label = `Reopen ${CFG.normT(c.squads[sq])} squad`; tag = "🔒 Closed";
         title = `${nm(sq)} squad is closed`; detail = "Its bowlers are locked. Reopen it to change lanes, payments, pots or anything else."; }
       else if (st.state === "open" && st.k === sq) { act = "open"; label = `Close ${CFG.normT(c.squads[sq])} squad check-in`; tone = "open"; tag = "Open";
@@ -4326,8 +4327,8 @@ function wireDesk() {
         <button type="button" class="dk-del" data-del aria-label="Remove ${esc(r.first)} ${esc(r.last)} from this squad" title="Remove from this squad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
         <span class="sc-lane dk-lane">${r.lane ? r.lane + r.pos : "–"}</span>
         <div class="dk-who"><div class="dk-whomain"><b>${esc(r.first)} ${esc(r.last)}</b> ${r.paid ? "" : `<span class="tag dk-owe">Not paid · owes ${owe(r)}</span>`} ${r.sample ? `<span class="tag">Sample</span>` : ""} ${CK.reentry(e, r, l) ? `<span class="tag">Re-entry</span>` : ""} ${r.isNew ? `<span class="tag">New member</span>` : ""}
-          <small>${CK.tag(r)}${r.avg ? ` · Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : ` · <b class="dk-need">Average not set yet</b>`}</small>
-          <small>${r.via === "desk" ? "Checked in at the desk · " : "Self check-in · "}${r.friend ? `Wants to bowl with ${esc(CK.friends(r.friend).join(" and "))}` : "No friend request"}</small>${grp(r) ? `<small class="dk-grpline">${esc(grp(r))}</small>` : ""}
+          <small>${SHEET.num(r.member) ? CK.tag(r) + " · " : ""}${r.avg ? `Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : `<b class="dk-need">Average not set yet</b>`}</small>
+          <small>${r.via === "desk" ? "Checked in at the desk" : "Self check-in"}${r.friend ? ` · Wants to bowl with ${esc(CK.friends(r.friend).join(" and "))}` : ""}</small>${grp(r) ? `<small class="dk-grpline">${esc(grp(r))}</small>` : ""}
           ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).lim} per lane. Move someone to another lane.</small>` : ""}
           ${r.paid && r.lane && CFG.down(cf).includes(r.lane) ? `<small class="dk-warn">Lanes ${CK.pairName(CK.pair(r.lane))} are out of service. Move to another pair.</small>` : ""}
           ${CK.repeatOf(e, l, r, r.lane) ? `<small class="dk-warn">Repeat pair: already bowled lanes ${CK.pairName(CK.pair(r.lane))} in the ${esc(CK.repeatOf(e, l, r, r.lane))} squad. Move to another pair.</small>` : ""}</div>
@@ -4343,7 +4344,7 @@ function wireDesk() {
           <div class="field dk-grp"><span>Jackpot</span><div class="dk-boxes"><label class="dk-box"><input type="checkbox" data-act="jp" ${r.jackpot ? "checked" : ""}>$4</label></div></div>
           <div class="field dk-grp"><span>Payment</span><div class="dk-boxes"><label class="dk-box dk-paybox${r.paid ? " on" : ""}"><input type="checkbox" data-act="paid" ${r.paid ? "checked" : ""}>${r.paid ? "Paid" : `Not paid${CK.owes(e, r, l).known ? " · " + owe(r) : ""}`}</label></div></div>
         </div>
-      </div>`).join("") : `<div class="panel"><h3>No self check-ins yet for this squad</h3><p class="meta">Scan the check-in poster (printed from Setup) with a phone, or open <a class="link-more" href="#checkin">Bowler check-in</a>. You can also add 20 sample check-ins to try the desk.</p></div>`);
+      </div>`).join("") : `<div class="panel"><h3>No self check-ins yet for this squad</h3><p class="meta">Scan the check-in poster (printed from Setup) with a phone, or open <a class="link-more" href="#checkin">Bowler check-in</a>.</p></div>`);
     // Lane pair tiles: tap one to list just the bowlers on those two lanes (tap again, or the ✕ chip, to show everyone)
     $("#dk-body").querySelectorAll(".dk-pair[data-pair]").forEach(t => t.addEventListener("click", () => { const p = +t.dataset.pair; F.pair = F.pair === p ? null : p; draw(); const rep = $(".dk-lanes"); if (rep) rep.scrollIntoView({ behavior: "smooth", block: "start" }); }));
     if ($("#dk-fpair")) $("#dk-fpair").addEventListener("click", () => { F.pair = null; draw(); });
@@ -4548,7 +4549,7 @@ function wireData(mode) {
         <thead><tr><th>Squad</th><th>Bowler</th><th>Avg</th><th class="dt-c">Paid</th><th>Lane</th><th class="dt-c">Jackpot<small>$4</small></th><th>Progres&shy;sive</th><th>Bowl with</th><th></th></tr></thead><tbody>${rs.map(({ r, i }, n) => `${n === 0 || rs[n - 1].r.squad !== r.squad ? grp(r.squad) : ""}
         <tr data-i="${i}" class="${CK.locked(e, r.squad) ? "locked" : r.paid ? "" : "unpaid"}">
           <td><select data-f="squad" aria-label="Squad">${e.squads.map((t, k) => `<option value="${k}" ${k === r.squad ? "selected" : ""}>${v(CFG.normT(t))}</option>`).join("")}</select></td>
-          <td class="dt-who"><b>${v(r.first)} ${v(r.last)}</b><small>${SHEET.num(r.member) ? "#" + v(r.member) : "No member # yet"}${tm(r) ? ` · in at ${tm(r)}` : ""}</small>${r.isNew || r.sample ? `<small class="dt-tags">${[r.isNew ? "New member" : "", r.sample ? "Sample" : ""].filter(Boolean).join(" · ")}</small>` : ""}</td>
+          <td class="dt-who"><b>${v(r.first)} ${v(r.last)}</b><small>${[SHEET.num(r.member) ? "#" + v(r.member) : "", tm(r) ? `In at ${tm(r)}` : ""].filter(Boolean).join(" · ")}</small>${r.isNew || r.sample ? `<small class="dt-tags">${[r.isNew ? "New member" : "", r.sample ? "Sample" : ""].filter(Boolean).join(" · ")}</small>` : ""}</td>
           <td><input data-f="avg" type="number" inputmode="numeric" value="${r.avg || ""}" class="dt-n" aria-label="Average"></td>
           <td class="dt-c"><input data-f="paid" type="checkbox" ${r.paid ? "checked" : ""} aria-label="Paid"></td>
           <td>${r.paid ? `<select data-f="lane" aria-label="Lane">${r.lane && CFG.down(cf).includes(r.lane) ? `<option value="${r.lane}" selected>${r.lane} (down)</option>` : ""}${CFG.order(cf).map(n => `<option value="${n}" ${n === r.lane ? "selected" : ""}>${n}</option>`).join("")}</select>` : `<span class="dt-wait">After paid</span>`}</td>
