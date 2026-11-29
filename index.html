@@ -1733,7 +1733,7 @@ const SHEET = {
   },
   // Desk, check-in, scores, standings and TV keep the next (and last) tournament's check-ins and scores in step.
   startDay() { if (SHEET._day) return; const tick = () => { const v = (location.hash || "#home").slice(1).split("/")[0]; if (!SHEET.ready() || document.hidden) return;
-      if (!["desk", "checkin", "scores", "standings", "live", "bowlers", "data"].includes(v)) return; // the TV reads the sheet itself (TV.pull)
+      if (!["desk", "checkin", "scores", "standings", "live", "bowlers", "data", "setup"].includes(v)) return; // the TV reads the sheet itself (TV.pull)
       SHEET.sendPhone(); if (SHEET.pending()) SHEET.flush(); // staff saves that didn't get through (offline, busy sheet) go again
       [CK.event(), SC.event()].filter((x, i, a) => x && a.findIndex(y => y.date === x.date) === i).forEach(x => SHEET.pullDay(x)); };
     SHEET._day = setInterval(tick, 15000); window.addEventListener("hashchange", tick); tick(); },
@@ -3357,7 +3357,7 @@ const CFG = {
     return c; },
   fix(f) { if (f && ((f.max === 6 && f.overflowMax === 8) || (f.max === 5 && f.overflowMax === 6))) { f.max = 3; f.overflowMax = 4; } return f; }, // old defaults: 6 (8 when full), old HiJoy sample 5 (6)
   // state = true only from the Desk's check-in open/close buttons: other saves (Setup, venues, lanes) never change Check-in open / Closed squads in the sheet.
-  put(e, v, state) { const ven = v && v.venue && VEN.find(v.venue); if (ven) v.venueName = ven.name; try { localStorage.setItem(CFG.key(e), JSON.stringify(v)); } catch (_) {} SHEET.send({ action: "saveSetup", id: (state ? "state:" : "") + e.date, date: e.date, center: ven ? ven.name : e.center, city: ven ? ven.city || e.city : e.city, setup: v, state: !!state, confirmed: !!(v && v.confirmedSig) && v.confirmedSig === CFG.sig(v) }); },
+  put(e, v, state) { const ven = v && v.venue && VEN.find(v.venue); if (ven) v.venueName = ven.name; try { localStorage.setItem(CFG.key(e), JSON.stringify(v)); } catch (_) {} SHEET.send({ action: "saveSetup", id: (state ? "state:" : "") + e.date, date: e.date, center: ven ? ven.name : e.center, city: ven ? ven.city || e.city : e.city, setup: v, state: !!state, confirmed: !!(v && v.confirmedSig) && [v, CFG.get(e)].some(x => v.confirmedSig === CFG.sig(x)) }); }, // CFG.get adds the venue lanes and Tour fees as they are now (a page opened before the sheet loaded may hold older ones)
   order(c) { const out = [], dn = CFG.down(c); for (let n = c.first; n <= c.last; n++) if (!dn.includes(n)) out.push(n); return c.dir === "down" ? out.reverse() : out; },
   // Lanes out of service for this tournament (maintenance; Greg, Nov 28). Check-in never puts anyone on them.
   down(c) { return (c.down || []).map(Number).filter(n => n >= c.first && n <= c.last).sort((a, b) => a - b); },
@@ -4124,6 +4124,10 @@ function wireSetup() {
     box.querySelectorAll("[data-go]").forEach(g => g.addEventListener("click", () => go(g.dataset.go)));
     const u = $("#su-unok"); if (u) u.addEventListener("click", () => { const y = CFG.get(e); delete y.confirmedSig; delete y.confirmedAt; CFG.put(e, y); delete c.confirmedSig; delete c.confirmedAt; confirmBox(); say("t", "Confirmation reset. Confirm the setup again before the Desk opens check-in."); });
     const b = $("#su-ok"); if (b) b.addEventListener("click", () => { if (!store()) return; const y = CFG.get(e); y.confirmedSig = CFG.sig(y); y.confirmedAt = new Date().toISOString(); CFG.put(e, y); c.confirmedSig = y.confirmedSig; c.confirmedAt = y.confirmedAt; flash("t"); confirmBox(); say("t", "Setup confirmed. The Desk can open check-in now."); }); }
+  // A confirm or reset made on the Desk (or another computer, through the sheet) shows here without reloading.
+  const onCfg = ev => { if (!document.getElementById("su-confirm")) return window.removeEventListener("storage", onCfg); if (ev.key !== CFG.key(e)) return;
+    const y = CFG.get(e); ["confirmedSig", "confirmedAt"].concat(dirty.t ? [] : ["venue", "venueName"]).forEach(k => { if (y[k] === undefined) delete c[k]; else c[k] = y[k]; }); confirmBox(); };
+  if (SU.onCfg) window.removeEventListener("storage", SU.onCfg); SU.onCfg = onCfg; window.addEventListener("storage", onCfg); // one listener: the page re-wires when another tournament is picked
   const store = () => {
     c.squads = squadsNow();
     if (!c.squads.length) { say("t", "Add at least one squad time."); return false; }
@@ -4132,7 +4136,8 @@ function wireSetup() {
     const pv = { jackpot: Math.max(0, Math.round(+$("#su-jp").value || 0)), jackpotRecord: Math.max(0, Math.round(+$("#su-jprec").value || 0)), progressive: Math.max(0, Math.round(+$("#su-prog").value || 0)) };
     if (pv.jackpot !== DATA.jackpot && (pv.jackpot < 100 || (DATA.jackpot && pv.jackpot < DATA.jackpot / 2)) && !confirm(`Set the 9-Tap Jackpot to ${money(pv.jackpot)}? It's ${money(DATA.jackpot)} now. Only do this after the jackpot was won.`)) { $("#su-jp").value = DATA.jackpot; $("#su-jp").focus(); return false; }
     if (pv.jackpot !== DATA.jackpot || pv.jackpotRecord !== DATA.jackpotRecord || pv.progressive !== DATA.progressive) { POTS.save(pv); setTimeout(SHEET.drawBox, 1500); }
-    const y = CFG.get(e); ["open", "closed", "forced", "down"].forEach(k => c[k] = y[k]); // check-in state (and lanes out of service, saved as they're tapped) belongs to the Desk
+    const y = CFG.get(e); ["open", "closed", "forced", "down", "confirmedSig", "confirmedAt"].forEach(k => { if (y[k] === undefined) delete c[k]; else c[k] = y[k]; }); // check-in state (and lanes out of service, saved as they're tapped) belongs to the Desk
+    // The confirmation as it is now (the Desk may have confirmed after this page opened): Save keeps it unless the setup itself changed (Greg, Nov 28).
     c.saved = true; CFG.put(e, c); sSync(); clean("t"); tSum(); return true; };
   ["su-jp", "su-jprec", "su-prog"].forEach(id => $("#" + id).addEventListener("input", () => touch("t")));
   $("#su-add").addEventListener("click", TSQ.add);
