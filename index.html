@@ -3813,7 +3813,7 @@ const CK = {
 // the open squad shows Close, the next squad shows when it opens, later squads wait their turn.
 const CKCTL = {
   // Card look (Greg, Nov 28: red when closed, green when open; pick a layout): "a" tinted card, "b" solid color, "c" white card with a color badge.
-  LOOK: "a",
+  LOOK: "b", // Greg picked B (solid color), Nov 28
   html() { return `<div class="panel dk-ctl-ck look-${CKCTL.LOOK}" id="ckc"><div class="su-state" id="ckc-state"></div><div class="ckc-btns"><button type="button" class="ck-back su-stop" id="ckc-stop" hidden></button><button type="button" class="btn btn-primary" id="ckc-btn"></button></div></div>`; },
   wire(e, say) {
     const draw = () => {
