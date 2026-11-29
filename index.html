@@ -640,7 +640,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .sc-syncst { margin: 6px 0 0; padding: 5px 10px; text-align: center; border-radius: var(--radius); font-size: .92rem; color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
 .sc-syncst.good { color: #1f6b40; background: #e8f5ec; } .sc-syncst.warn { color: #7a4a00; background: #fff4dc; } .sc-syncst.bad { color: #fff; background: #b3261e; } .sc-syncst.bad a { color: #fff; font-weight: 700; }
 .sheet-warn { background: #b3261e; color: #fff; font-size: .92rem; padding: 8px 0; } .sheet-warn a { color: #fff; font-weight: 700; text-decoration: underline; white-space: nowrap; }
-.sc-next .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
+.sc-next .btn { width: 100%; min-height: 52px; font-size: 1.05rem; } .sc-next .sc-fin-done { background: #e8f5ec; color: #1f6b40; border: 2px solid #2e7d4f; }
 /* Missing-score warning when leaving a lane pair (phone first: a sheet from the bottom) */
 .sc-warn { position: fixed; inset: 0; z-index: 200; background: rgba(10, 20, 26, .55); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
 .sc-warn-box { width: 100%; max-width: 480px; background: var(--surface); border-radius: 14px; border-top: 6px solid #b3261e; padding: 18px 18px 14px; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
@@ -3616,7 +3616,7 @@ function wireScores() {
       const g = btn.dataset.game; btn.setAttribute("aria-pressed", String(String(SC.game) === g));
       if (g === "board") return; const d = doneCount(+g); btn.querySelector("small").textContent = `${d}/${roster.length}`; btn.classList.toggle("done", d === roster.length);
     });
-    if (SC.game !== "board") document.querySelectorAll("#sc-lanes [data-lanes]").forEach(btn => { const items = pairs.find(p => String(p.p) === btn.dataset.lanes).items, d = items.filter(b => got(b, SC.game)).length; btn.querySelector("small").textContent = `${d}/${items.length}`; btn.classList.toggle("done", d === items.length); });
+    if (SC.game !== "board") document.querySelectorAll("#sc-lanes [data-lanes]").forEach(btn => { const items = pairs.find(p => String(p.p) === btn.dataset.lanes).items, d = items.filter(b => got(b, SC.game)).length; const fin = finOf(SC.game).includes(btn.dataset.lanes); btn.querySelector("small").textContent = fin ? "✓ final" : `${d}/${items.length}`; btn.classList.toggle("done", d === items.length); btn.classList.toggle("fin", fin); });
     document.querySelectorAll(".sc-pair").forEach(p => { if (SC.game === "board") return; const items = pairs[+p.dataset.pair].items, d = items.filter(b => got(b, SC.game)).length, t = p.querySelector(".sc-pair-head .tag"); t.textContent = `${d} of ${items.length} in`; t.classList.toggle("good", d === items.length); });
   };
   const lanesBar = () => {
@@ -3633,7 +3633,7 @@ function wireScores() {
       <div class="table-wrap"><table class="sc-board"><thead><tr><th>#</th><th>Bowler</th>${Array.from({ length: ng }, (_, i) => `<th class="g">G${i + 1}</th>`).join("")}<th>Scr</th><th>Total</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td class="num">${r.t.n ? i + 1 : "–"}</td><td><b>${esc(r.b.name)}</b><small>Lane ${r.b.lane} · Hdcp ${r.b.hcp}</small></td>${Array.from({ length: ng }, (_, g) => `<td class="num g${r.t.drop.includes(g) ? " drop" : ""}">${typeof r.arr[g] === "number" ? r.arr[g] : "–"}</td>`).join("")}<td class="num">${r.t.scr || "–"}</td><td class="num"><b>${r.t.n ? r.t.hd : "–"}</b></td></tr>`).join("")}</tbody></table></div>`;
       counts(); return;
     }
-    const g = SC.game, show = pairs.filter(p => String(p.p) === String(SC.lanes)), nxt = pairs[pairs.findIndex(p => String(p.p) === String(SC.lanes)) + 1];
+    const g = SC.game, show = pairs.filter(p => String(p.p) === String(SC.lanes));
     $("#sc-body").innerHTML = show.map(p => `
       <div class="sc-pair" data-pair="${pairs.indexOf(p)}" id="sc-pair-${p.p}">
         <div class="sc-pair-head"><h3>Lanes ${p.lanes[0]} &amp; ${p.lanes[1]}</h3><span class="tag"></span></div>
@@ -3645,8 +3645,12 @@ function wireScores() {
           <span class="sc-meta">${metaHTML(b, g)}</span>
           <span class="sc-flag ${cls}"${msg ? "" : " hidden"}>${esc(msg)}</span>
         </div>`; }).join("")}
-      </div>`).join("") + `<div class="sc-next">${nxt ? `<button type="button" class="btn btn-primary" data-goto="${nxt.p}">Next: Lanes ${nxt.lanes.join("–")} →</button>` : `<button type="button" class="btn btn-primary" data-goto="board">Last pair · See standings →</button>`}</div>`;
-    $(".sc-next button").addEventListener("click", ev => { const v = ev.currentTarget.dataset.goto; guard(() => { if (v === "board") SC.game = "board"; else SC.lanes = v; body(); toTop(); const f = $("#sc-body input"); if (f && v !== "board") f.focus({ preventScroll: true }); }); });
+      </div>`).join("") + show.map(p => `<div class="sc-next">${finOf(g).includes(String(p.p)) ? `<button type="button" class="btn sc-fin-done" data-fin="${p.p}">✓ Lanes ${p.lanes.join("–")}, game ${g + 1} finalized</button>` : `<button type="button" class="btn btn-primary" data-fin="${p.p}">Finalize lanes ${p.lanes.join("–")}, game ${g + 1}</button>`}</div>`).join("");
+    // Finalize (Greg, Nov 28: rovers rarely go down the lanes in order): this pair's game is done only when every bowler on it has a score.
+    $(".sc-next button").addEventListener("click", ev => { const pp = pairs.find(x => String(x.p) === ev.currentTarget.dataset.fin); if (!pp) return; const miss = pp.items.filter(b => !got(b, g));
+      if (miss.length) return stop(pp, miss, miss.length === pp.items.length ? "Nothing entered yet" : null);
+      const f = finOf(g); if (!f.includes(String(pp.p))) { f.push(String(pp.p)); finPut(g, f); }
+      body(); const t = $("#sc-lanes"); if (t) t.scrollIntoView({ block: "nearest" }); });
     const inputs = [...document.querySelectorAll("#sc-body input")];
     inputs.forEach((inp, i) => {
       const row = inp.closest(".sc-b"), b = roster.find(x => x.id === row.dataset.b);
@@ -3666,19 +3670,22 @@ function wireScores() {
     });
     counts();
   };
-  // Leaving a lane pair with someone's game still blank (Greg, Nov 28): say who, then go back or carry on.
-  // Only once the pair has been started (at least one score in for this game), so just looking around never asks.
-  const guard = go => { if (SC.game === "board") return go(); const g = SC.game, p = pairs.find(x => String(x.p) === String(SC.lanes)); if (!p) return go();
-    const miss = p.items.filter(b => !got(b, g)); if (!miss.length || miss.length === p.items.length) return go();
-    const old = $("#sc-warn"); if (old) old.remove();
+  // Finalized pairs, per game: kept on this device (the sheet only holds scores).
+  const finK = "9tap-scfin:" + e.date + ":" + sq, finAll = () => { try { return JSON.parse(localStorage.getItem(finK)) || {}; } catch (_) { return {}; } },
+    finOf = g => (finAll()[g] || []).filter(x => { const p = pairs.find(y => String(y.p) === x); return p && p.items.every(b => got(b, g)); }), // a score cleared later un-finalizes
+    finPut = (g, list) => { const a = finAll(); a[g] = list; try { localStorage.setItem(finK, JSON.stringify(a)); } catch (_) {} };
+  // Who's missing on a pair, as a sheet from the bottom with one way out: back to the pair (Greg, Nov 28: no "continue anyway").
+  const stop = (p, miss, title) => { const g = SC.game, old = $("#sc-warn"); if (old) old.remove();
     const w = document.createElement("div"); w.className = "sc-warn"; w.id = "sc-warn";
-    w.innerHTML = `<div class="sc-warn-box" role="alertdialog" aria-modal="true" aria-labelledby="sc-warn-h"><h3 id="sc-warn-h">${miss.length === 1 ? "1 score missing" : `${miss.length} scores missing`} on lanes ${p.lanes.join("–")}</h3>
-      <p>Game ${g + 1} has no score yet for:</p><ul>${miss.map(b => `<li><span class="sc-lane">${b.lane}</span><b>${esc(b.name)}</b></li>`).join("")}</ul>
-      <div class="sc-warn-btns"><button type="button" class="btn btn-primary" data-w="back">Go back and enter ${miss.length === 1 ? "it" : "them"}</button><button type="button" class="btn btn-ghost" data-w="go">Continue anyway</button></div></div>`;
+    w.innerHTML = `<div class="sc-warn-box" role="alertdialog" aria-modal="true" aria-labelledby="sc-warn-h"><h3 id="sc-warn-h">${title || (miss.length === 1 ? "1 score missing" : `${miss.length} scores missing`)} on lanes ${p.lanes.join("–")}</h3>
+      <p>${title ? `Enter game ${g + 1} for everyone on this pair before finalizing it.` : `Enter game ${g + 1} for ${miss.length === 1 ? "this bowler" : "these bowlers"} before leaving this pair:`}</p>${title ? "" : `<ul>${miss.map(b => `<li><span class="sc-lane">${b.lane}</span><b>${esc(b.name)}</b></li>`).join("")}</ul>`}
+      <div class="sc-warn-btns"><button type="button" class="btn btn-primary" data-w="back">Back to lanes ${p.lanes.join("–")}</button></div></div>`;
     document.body.appendChild(w); w.querySelector("[data-w=back]").focus();
-    w.addEventListener("click", ev => { const k = (ev.target.closest("[data-w]") || {}).dataset; if (!k && ev.target !== w) return; w.remove();
-      if (k && k.w === "go") return go();
+    w.addEventListener("click", ev => { if (!ev.target.closest("[data-w]") && ev.target !== w) return; w.remove();
       const f = $(`#sc-body .sc-b[data-b="${CSS.escape(miss[0].id)}"] input`); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } }); };
+  // Leaving a pair that's been started but not finished is blocked; a pair with nothing entered (or all entered) is free to leave.
+  const guard = go => { if (SC.game === "board") return go(); const g = SC.game, p = pairs.find(x => String(x.p) === String(SC.lanes)); if (!p) return go();
+    const miss = p.items.filter(b => !got(b, g)); if (!miss.length || miss.length === p.items.length) return go(); stop(p, miss); };
   const toTop = () => { const bar = $(".sc-bar"), y = $(".sc-main").getBoundingClientRect().top + scrollY - bar.offsetHeight - headH(); if (scrollY > y) scrollTo(0, y); };
   if (innerWidth < 760) setTimeout(() => scrollTo(0, $(".sc-head").getBoundingClientRect().top + scrollY - headH()), 0);
   $("#sc-squads").addEventListener("click", ev => { const b = ev.target.closest("[data-squad]"); if (!b) return; SC.squad = +b.dataset.squad; SC.game = null; SC.lanes = null; route(); });
