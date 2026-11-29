@@ -727,7 +727,6 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .dk-setup dd { margin: 0; font-weight: 600; }
 .dk-setup ul { margin: 4px 0 10px; padding-left: 20px; color: #7a1a14; }
 .dk-setup .dk-set-act { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
-#ckc.locked { border: 2px solid #0f2f3a; background: #eef3f4; }
 .dk-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid #0f2f3a; background: #eef3f4; margin-bottom: 14px; }
 .dk-locked b { display: block; font-size: 1.05rem; } .dk-locked span { color: var(--muted); font-size: .9rem; }
 .dk-row.locked { opacity: .72; } .dk-row.locked .dk-del { visibility: hidden; }
@@ -853,7 +852,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 @media (max-width: 760px) { .su-downs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .su-downs button { font: inherit; font-weight: 700; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, #fff); color: inherit; cursor: pointer; }
 .su-downs button[aria-pressed="true"] { background: #c7362b; border-color: #c7362b; color: #fff; text-decoration: line-through; }
-.dk-downbox { margin: 12px 0; } .dk-downbox summary { cursor: pointer; min-height: 32px; }
+.dk-downbox { margin: 12px 0; padding: 12px 16px; border-left: 6px solid #b3261e; background: #fdecea; color: #7a1a14; }
 .su-sacts { display: flex; flex-wrap: wrap; gap: 8px; } #su-vsel-f { margin-bottom: 12px; }
 .su-shead { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; } .su-shead h3 { margin: 0; }
 .su-srow { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -910,7 +909,26 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .su-bar { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 -10px 24px -18px rgba(0,0,0,.5); }
 .su-state { display: flex; align-items: center; gap: 10px; font-size: .92rem; }
 .su-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--muted); flex: none; }
-.dk-ctl-ck { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; margin-bottom: 16px; }
+.dk-ctl-ck { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 18px; margin-bottom: 16px;
+  --tone: #b3261e; --tone-bg: #fdecea; --tone-ink: #7a1a14; }
+.dk-ctl-ck.tone-open { --tone: #2e7d4f; --tone-bg: #e6f4ea; --tone-ink: #1d5234; }
+.dk-ctl-ck.tone-wait { --tone: #b7791f; --tone-bg: #fdf3e1; --tone-ink: #6b4710; }
+.dk-ctl-ck .su-state { flex: 1 1 340px; align-items: center; gap: 14px; }
+.ckc-txt { display: grid; gap: 2px; line-height: 1.35; }
+.ckc-txt b { font-size: 1.08rem; }
+.ckc-tag { flex: none; font-weight: 800; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; white-space: nowrap; }
+/* a: tinted card, color stripe on the left */
+.dk-ctl-ck.look-a { background: var(--tone-bg); border: 2px solid var(--tone); border-left-width: 10px; color: var(--tone-ink); }
+.dk-ctl-ck.look-a .ckc-tag { background: var(--tone); color: #fff; }
+.dk-ctl-ck.look-a .su-stop { color: var(--tone-ink); }
+/* b: solid color card, white text */
+.dk-ctl-ck.look-b { background: var(--tone); border-color: var(--tone); color: #fff; }
+.dk-ctl-ck.look-b .ckc-tag { background: #fff; color: var(--tone); }
+.dk-ctl-ck.look-b .btn { background: #fff; color: var(--tone-ink); border-color: #fff; }
+.dk-ctl-ck.look-b .su-stop { color: #fff; }
+/* c: white card, color bar on top and a color badge */
+.dk-ctl-ck.look-c { border-top: 8px solid var(--tone); }
+.dk-ctl-ck.look-c .ckc-tag { background: var(--tone-bg); color: var(--tone-ink); border: 1px solid var(--tone); font-size: .9rem; padding: 10px 14px; }
 .ckc-btns { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .ckc-btns .btn { min-height: 48px; }
 .su-dot.wait { background: var(--maple); }
@@ -3731,22 +3749,26 @@ const CK = {
 // Check-in control on the Desk, for the squad selected above it (Greg, Nov 27): a closed squad shows Reopen,
 // the open squad shows Close, the next squad shows when it opens, later squads wait their turn.
 const CKCTL = {
-  html() { return `<div class="panel dk-ctl-ck" id="ckc"><div class="su-state" id="ckc-state"></div><div class="ckc-btns"><button type="button" class="ck-back su-stop" id="ckc-stop" hidden></button><button type="button" class="btn btn-primary" id="ckc-btn"></button></div></div>`; },
+  // Card look (Greg, Nov 28: red when closed, green when open; pick a layout): "a" tinted card, "b" solid color, "c" white card with a color badge.
+  LOOK: "a",
+  html() { return `<div class="panel dk-ctl-ck look-${CKCTL.LOOK}" id="ckc"><div class="su-state" id="ckc-state"></div><div class="ckc-btns"><button type="button" class="ck-back su-stop" id="ckc-stop" hidden></button><button type="button" class="btn btn-primary" id="ckc-btn"></button></div></div>`; },
   wire(e, say) {
     const draw = () => {
       if (!$("#ckc")) return false;
       const c = CFG.get(e), st = CFG.status(c), sq = CK.deskSq || 0, nm = i => esc(CFG.normT(c.squads[i] || "")), b = $("#ckc-btn");
-      let line = "", act = "", label = "";
+      let tone = "closed", tag = "Closed", title = "", detail = "", act = "", label = "";
       if (st.state === "off") { act = "off"; label = "Open check-in";
-        line = CFG.confirmed(e) ? `<span class="su-dot"></span><span><b>Check-in is closed</b> · bowlers can't check in on their phones yet. Opening starts with the ${nm(0)} squad.</span>`
-          : `<span class="su-dot" style="background:#b3261e"></span><span><b>Setup not confirmed</b> · <a class="link-more" href="#setup">review and confirm the setup</a> for this tournament before opening check-in</span>`; }
-      else if ((c.closed || []).includes(sq)) { act = "reopen"; label = `Reopen ${CFG.normT(c.squads[sq])} squad`;
-        line = `<span aria-hidden="true">🔒</span><span><b>${nm(sq)} squad is closed</b> · its bowlers are locked. Reopen it to change lanes, payments, pots or anything else.</span>`; }
-      else if (st.state === "open" && st.k === sq) { act = "open"; label = `Close ${CFG.normT(c.squads[sq])} squad check-in`;
-        line = `<span class="su-dot on"></span><span><b>Check-in open: ${nm(sq)} squad</b>${sq < c.squads.length - 1 ? ` · close it when bowling starts; the ${nm(sq + 1)} squad then opens at ${CFG.opensAt(c.squads[sq + 1], c.openMins)}` : " · last squad"}</span>`; }
-      else if (st.state === "waiting" && st.k === sq) { act = "waiting"; label = `Open ${CFG.normT(c.squads[sq])} squad now`;
-        line = `<span class="su-dot wait"></span><span><b>${nm(sq)} squad: opens at ${st.at}</b> · check-in opens on its own then, or open it now</span>`; }
-      else line = `<span class="su-dot"></span><span><b>${nm(sq)} squad: not open yet</b> · it opens after the ${st.k != null && st.k < sq ? `${nm(st.k)} squad closes` : "earlier squads close"}</span>`;
+        if (CFG.confirmed(e)) { title = "Check-in is closed"; detail = `Bowlers can't check in on their phones yet. Opening starts with the ${nm(0)} squad.`; }
+        else { tag = "Not ready"; title = "Setup not confirmed"; detail = `Confirm the setup above, then open check-in.`; } }
+      else if ((c.closed || []).includes(sq)) { act = "reopen"; label = `Reopen ${CFG.normT(c.squads[sq])} squad`; tag = "🔒 Closed";
+        title = `${nm(sq)} squad is closed`; detail = "Its bowlers are locked. Reopen it to change lanes, payments, pots or anything else."; }
+      else if (st.state === "open" && st.k === sq) { act = "open"; label = `Close ${CFG.normT(c.squads[sq])} squad check-in`; tone = "open"; tag = "Open";
+        title = `Check-in open: ${nm(sq)} squad`; detail = sq < c.squads.length - 1 ? `Close it when bowling starts. The ${nm(sq + 1)} squad then opens at ${CFG.opensAt(c.squads[sq + 1], c.openMins)}.` : "Last squad of the day. Close it when bowling starts."; }
+      else if (st.state === "waiting" && st.k === sq) { act = "waiting"; label = `Open ${CFG.normT(c.squads[sq])} squad now`; tone = "wait"; tag = "Opens " + st.at;
+        title = `${nm(sq)} squad opens at ${st.at}`; detail = "Check-in opens on its own then, or open it now."; }
+      else { tag = "Not open"; title = `${nm(sq)} squad: not open yet`; detail = `It opens after the ${st.k != null && st.k < sq ? `${nm(st.k)} squad closes` : "earlier squads close"}.`; }
+      const line = `<span class="ckc-tag">${esc(tag)}</span><span class="ckc-txt"><b>${title}</b><span>${detail}</span></span>`;
+      ["open", "wait", "closed"].forEach(t => $("#ckc").classList.toggle("tone-" + t, t === tone));
       $("#ckc-state").innerHTML = line;
       $("#ckc").classList.toggle("locked", act === "reopen");
       b.hidden = !act; b.textContent = label; b.dataset.act = act; b.className = "btn " + (act === "open" ? "btn-dark" : "btn-primary");
@@ -4254,8 +4276,9 @@ function wireDesk() {
     if (F.iss && !iss.some(x => x.k === F.iss)) F.iss = null;
     const ready = !rs.length ? "" : iss.length ? `<div class="dk-ready red" id="dk-ready"><b><span class="su-dot"></span>${shut ? `${sqn} squad was closed with things missing` : `Not ready to close the ${sqn} squad`}</b><ul>${iss.map(x => `<li>${x.k === "fee" ? `<a class="link-more" href="#setup">${esc(x.text)}</a>` : `<button type="button" data-iss="${x.k}" aria-pressed="${F.iss === x.k}">${esc(x.text)}</button>`}</li>`).join("")}</ul>${F.iss ? `<button type="button" class="dk-fpair" data-iss="">Show everyone ✕</button>` : ""}</div>`
       : shut ? "" : `<div class="dk-ready green" id="dk-ready"><b><span class="su-dot on"></span>${sqn} squad is ready to close</b><span>All ${rs.length} bowler${rs.length === 1 ? " has" : "s have"} paid, ${rs.length === 1 ? "has a lane and an average" : "have lanes and averages"}.</span></div>`;
-    const dn = CFG.down(cf), downBox = `<details class="panel dk-downbox" id="dk-down" ${F.downOpen ? "open" : ""}><summary><span><b>Lane pairs out of service:</b> ${dn.length ? CFG.downText(cf) : "none"}</span></summary><p class="meta">Tap a lane pair that's down for maintenance. Check-in won't put anyone on it, for every squad today. Tap it again when it's fixed.</p><div class="su-downs" style="--cols:${CFG.downCols(cf)}">${CFG.downChips(cf)}</div></details>`;
-    $("#dk-body").innerHTML = ready + payBar + `<p class="sc-checkin"><span>Lanes ${cf.first}–${cf.last}, starting at lane ${cf.dir === "down" ? cf.last : cf.first}, up to ${cf.max} per lane${cf.overflow ? ` (${cf.overflowMax} when full)` : ""} · <a class="link-more" href="#setup">Change setup</a></span><span><b>${rs.length} check-in${rs.length === 1 ? "" : "s"}</b> for the ${esc(e.squads[sq])} squad.</span></p>` + downBox + laneRep + (rs.length ? `<div class="dk-filter"><input id="dk-find" type="search" placeholder="Find a bowler in this squad" autocomplete="off" value="${esc(F.q)}"><div class="dk-fside"><div class="dk-fbtns"><label class="dk-box"><input type="checkbox" id="dk-fp" ${F.paid ? "checked" : ""}>Paid</label><label class="dk-box"><input type="checkbox" id="dk-fu" ${F.unpaid ? "checked" : ""}>Not paid</label>${F.pair ? `<button type="button" class="dk-fpair" id="dk-fpair">Lanes ${CK.pairName(F.pair)} <span aria-hidden="true">✕</span><span class="sr-only">Show all lanes</span></button>` : ""}</div><span class="meta" id="dk-fcount"></span></div></div>` : "") + (rs.length ? rs.map(r => `
+    // Out of service is set on Setup only (Greg, Nov 28). The Desk just lists the pairs that are down; nothing shows when every pair is in service.
+    const dn = CFG.down(cf), downBox = dn.length ? `<div class="panel dk-downbox" id="dk-down"><b>Lane pairs out of service:</b> ${esc(CFG.downText(cf))}</div>` : "";
+    $("#dk-body").innerHTML = ready + payBar + `<p class="sc-checkin"><span>Lanes ${cf.first}–${cf.last}, starting at lane ${cf.dir === "down" ? cf.last : cf.first}, up to ${cf.max} per lane${cf.overflow ? ` (${cf.overflowMax} when full)` : ""}</span><span><b>${rs.length} check-in${rs.length === 1 ? "" : "s"}</b> for the ${esc(e.squads[sq])} squad.</span></p>` + downBox + laneRep + (rs.length ? `<div class="dk-filter"><input id="dk-find" type="search" placeholder="Find a bowler in this squad" autocomplete="off" value="${esc(F.q)}"><div class="dk-fside"><div class="dk-fbtns"><label class="dk-box"><input type="checkbox" id="dk-fp" ${F.paid ? "checked" : ""}>Paid</label><label class="dk-box"><input type="checkbox" id="dk-fu" ${F.unpaid ? "checked" : ""}>Not paid</label>${F.pair ? `<button type="button" class="dk-fpair" id="dk-fpair">Lanes ${CK.pairName(F.pair)} <span aria-hidden="true">✕</span><span class="sr-only">Show all lanes</span></button>` : ""}</div><span class="meta" id="dk-fcount"></span></div></div>` : "") + (rs.length ? rs.map(r => `
       <div class="dk-row${r.paid ? "" : " unpaid"}" data-iss="${CK.rowIssues(e, l, r).join(" ")}" data-k="${esc(r.member)}" data-find="${esc((r.first + " " + r.last + " " + r.member + " " + (r.lane || "")).toLowerCase())}" data-pair="${r.lane ? CK.pair(r.lane) : ""}">
         <button type="button" class="dk-del" data-del aria-label="Remove ${esc(r.first)} ${esc(r.last)} from this squad" title="Remove from this squad"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>
         <span class="sc-lane dk-lane">${r.lane ? r.lane + r.pos : "–"}</span>
@@ -4279,11 +4302,6 @@ function wireDesk() {
         </div>
       </div>`).join("") : `<div class="panel"><h3>No self check-ins yet for this squad</h3><p class="meta">Scan the check-in poster (printed from Setup) with a phone, or open <a class="link-more" href="#checkin">Bowler check-in</a>. You can also add 20 sample check-ins to try the desk.</p></div>`);
     // Lane pair tiles: tap one to list just the bowlers on those two lanes (tap again, or the ✕ chip, to show everyone)
-    { const d = $("#dk-down"); d.addEventListener("toggle", () => { F.downOpen = d.open; });
-      d.querySelectorAll("[data-down]").forEach(b => b.addEventListener("click", () => { const L = b.dataset.down.split(",").map(Number), y = CFG.get(e), on = L.some(n => CFG.down(y).includes(n));
-        const who = CK.list(e).filter(r => r.paid && L.includes(r.lane) && !CK.locked(e, r.squad)).length;
-        if (!on && who && !confirm(`${who} bowler${who === 1 ? " is" : "s are"} on lanes ${L.join("–")}. Take the pair out of service anyway? You'll need to move them to another pair.`)) return;
-        CFG.toggleDown(y, b.dataset.down); CFG.put(e, y); F.downOpen = true; setupBox(); draw(); })); }
     $("#dk-body").querySelectorAll(".dk-pair[data-pair]").forEach(t => t.addEventListener("click", () => { const p = +t.dataset.pair; F.pair = F.pair === p ? null : p; draw(); const rep = $(".dk-lanes"); if (rep) rep.scrollIntoView({ behavior: "smooth", block: "start" }); }));
     if ($("#dk-fpair")) $("#dk-fpair").addEventListener("click", () => { F.pair = null; draw(); });
     if ($("#dk-ready")) $("#dk-ready").addEventListener("click", ev => { const b = ev.target.closest("button[data-iss]"); if (!b) return; F.iss = b.dataset.iss && F.iss !== b.dataset.iss ? b.dataset.iss : null; draw(); if (F.iss) { const c = $(".dk-row:not([hidden])"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" }); } });
