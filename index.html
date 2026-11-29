@@ -808,7 +808,12 @@ body:has(input:focus, select:focus, textarea:focus) .jump { display: none; } /* 
 .dk-ctl > .dk-with { flex: 2 1 300px; }
 @media (max-width: 640px) { .dk-with2 { grid-template-columns: 1fr; } }
 .dk-with2 { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 6px; }
-.dk-with2 select:disabled { opacity: .55; }
+.dk-with2 select:disabled, .dk-with2 .fp-q:disabled { opacity: .55; }
+/* Bowl-with lookup list (phone check-in and Desk) */
+.fp { position: relative; } .fp .fp-q { width: 100%; }
+.fp-hits { position: absolute; left: 0; min-width: max(100%, 300px); top: calc(100% + 4px); z-index: 40; display: grid; gap: 4px; padding: 6px; max-height: 340px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 10px 28px rgba(0,0,0,.18); }
+.fp-hits[hidden] { display: none; } .fp-hit { min-height: 48px; } .fp-hit:disabled { opacity: .5; cursor: not-allowed; }
+.fp-new b { color: var(--accent); } .fp-hits .ck-hit span, .field .fp-hits .ck-hit span { display: block; text-transform: none; letter-spacing: 0; font-weight: 400; font-size: .84rem; color: var(--muted); } .fp-none { margin: 4px 6px; }
 .dk-ctl > .dk-grp > span { display: block; text-align: center; }
 .dk-grp .dk-boxes { justify-content: center; }
 .dk-boxes { display: flex; gap: 8px; }
@@ -4145,6 +4150,27 @@ function wireSetup() {
   setup_tick = setInterval(() => { if (!$("#su-t-state")) { clearInterval(setup_tick); return; } opens(); }, 30000);
   drawSquads(c.squads); vLoad(vid); tNote(); oSum(); ["t", "v", "o"].forEach(st); tabs(); SHEET.drawBox();
 }
+// Bowl-with lookup (Greg, Nov 28): find a friend the way Find yourself works (name, nickname or member #) and pick from a list.
+// Someone not on the list (new to the Tour) can still be named as typed; the Desk matches them up when they check in.
+const FP = {
+  html(o) { return `<div class="fp" ${o.attrs || ""}><input type="search" class="fp-q${o.cls ? " " + o.cls : ""}"${o.id ? ` id="${o.id}"` : ""} value="${esc(o.value || "")}" placeholder="${esc(o.ph || "")}" autocomplete="off" aria-label="${esc(o.label || "")}" ${o.dis ? "disabled" : ""}><div class="fp-hits" hidden></div></div>`; },
+  // o.hits(q) -> [{ v, name, label, sub, dis }], o.none(q, n) -> html after the hits, o.pick(v, name); v "" = cleared, "text:Name" = typed, not on the list
+  wire(box, o) {
+    const inp = box.querySelector(".fp-q"), list = box.querySelector(".fp-hits"); let picked = inp.value.trim();
+    const show = () => { const q = inp.value.trim() === picked ? "" : inp.value.trim(), h = o.hits(q), exact = h.some(x => x.name.toLowerCase() === q.toLowerCase()), extra = q.length >= 2 && !exact ? o.none(q, h.length) : "";
+      if (!h.length && !extra) { list.hidden = true; return; }
+      list.innerHTML = h.map(x => `<button type="button" class="ck-hit fp-hit" data-v="${esc(x.v)}" data-n="${esc(x.name)}" ${x.dis ? "disabled" : ""}><b>${esc(x.label || x.name)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ""}</button>`).join("") + extra; list.hidden = false; };
+    inp.addEventListener("input", show); inp.addEventListener("focus", () => { inp.select(); show(); });
+    inp.addEventListener("change", ev => ev.stopPropagation()); // the box itself reports a pick (the Desk listens for change on it)
+    list.addEventListener("mousedown", ev => ev.preventDefault()); // keep the focus in the box while tapping a name
+    list.addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (!b || b.disabled) return; inp.value = b.dataset.n; picked = inp.value; list.hidden = true; o.pick(b.dataset.v, b.dataset.n); });
+    inp.addEventListener("keydown", ev => { if (ev.key === "Escape") list.hidden = true; if (ev.key === "Enter") { ev.preventDefault(); const b = list.hidden ? null : list.querySelector("[data-v]:not([disabled])"); if (b) b.click(); else inp.blur(); } });
+    inp.addEventListener("blur", () => { list.hidden = true; const q = inp.value.trim(); if (q === picked) return; picked = q; o.pick(q ? "text:" + q : "", q); });
+  },
+  // matches the way CK.find does: member # from the start, or every word starting a word of the name or nickname
+  match(q, m) { q = q.trim().toLowerCase(); if (!q) return true; if (/^[a-z]?\d+$/.test(q)) return String(m.member || "").toLowerCase().startsWith(q);
+    const t = q.split(/[\s,]+/).filter(Boolean), w = `${m.first} ${m.last} ${m.nick || ""}`.toLowerCase().split(/[\s-]+/); return t.every(x => w.some(p => p.startsWith(x))); }
+};
 function wireCheckin() {
   const e = CK.event(), app = $("#ck-app"), U = CK.ui;
   const cfg = CFG.get(e), cst = CFG.status(cfg), sqName = i => esc(cfg.squads[i] || e.squads[i] || "");
@@ -4197,7 +4223,7 @@ function wireCheckin() {
           <div class="ck-prog"><span>Progressive Pot</span><div class="sc-seg" id="ck-prog">${[0, 10, 20].map(v => `<button type="button" data-p="${v}" aria-pressed="${v === 0}" ${v && v !== maxProg ? "disabled" : ""}>$${v}</button>`).join("")}</div></div>
           ${m.isNew ? `<p class="meta">New members can put $10 in the Progressive Pot.</p>` : `<p class="meta">Members can put $20 in the Progressive Pot ($10 is for new members).</p>`}
         </div>
-        <div class="ck-sec field"><label for="ck-friend">Bowling with friends? <span class="meta">(optional${CK.withMax(e) > 1 ? `, up to ${CK.withMax(e)}` : ""})</span></label>${Array.from({ length: CK.withMax(e) }, (_, i) => `<input class="ck-friend"${i ? "" : " id=\"ck-friend\""} placeholder="${i ? "Another friend (optional)" : "Their name"}" autocomplete="off"${i ? ' style="margin-top:8px"' : ""}>`).join("")}<span class="meta">If they've checked in, we'll put you on their pair. The desk can also move you.</span></div>
+        <div class="ck-sec field"><label for="ck-friend">Bowling with friends? <span class="meta">(optional${CK.withMax(e) > 1 ? `, up to ${CK.withMax(e)}` : ""})</span></label>${Array.from({ length: CK.withMax(e) }, (_, i) => FP.html({ cls: "ck-friend", id: i ? "" : "ck-friend", ph: i ? "Another friend (optional)" : "Their name or member #", label: `Friend ${i + 1}`, attrs: i ? 'style="margin-top:8px"' : "" })).join("")}<span class="meta">Type a name and pick your friend from the list. If they've checked in, we'll put you on their pair. The desk can also move you.</span></div>
         <button type="button" class="btn btn-primary ck-go" id="ck-go">Check in for the ${esc(e.squads[U.sq])} squad</button>
         <p class="meta ck-pay" id="ck-pay"></p>`}`;
       $("#ck-back").addEventListener("click", () => go(m.isNew ? "new" : "find"));
@@ -4207,6 +4233,10 @@ function wireCheckin() {
       $("#ck-squads").addEventListener("click", ev => { const b = ev.target.closest("[data-sq]"); if (!b || b.disabled) return; U.sq = +b.dataset.sq; $("#ck-squads").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); $("#ck-go").textContent = `Check in for the ${e.squads[U.sq]} squad`; });
       $("#ck-prog").addEventListener("click", ev => { const b = ev.target.closest("[data-p]"); if (!b || b.disabled) return; prog = +b.dataset.p; $("#ck-prog").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); pay(); });
       $("#ck-jp").addEventListener("change", pay); pay();
+      app.querySelectorAll(".fp").forEach(box => FP.wire(box, {
+        hits: q => !q ? [] : CK.find(q).filter(x => x.member !== m.member).map(x => ({ v: x.member, name: `${x.first} ${x.last}`, label: `${x.last}, ${x.first}`, sub: [SHEET.num(x.member) ? "#" + SHEET.num(x.member) : "No member # yet", x.nick ? `goes by ${x.nick}` : "", CK.list(e).some(r => r.member === x.member) ? "checked in today" : ""].filter(Boolean).join(" · ") })),
+        none: (q, n) => n ? "" : `<p class="meta fp-none">No member named “${esc(q)}”. If your friend is new to the Tour, that's fine: leave their name here and the desk will put you together when they check in.</p>`,
+        pick: () => {} }));
       $("#ck-go").addEventListener("click", () => { const res = CK.checkIn(e, m, U.sq, { jackpot: $("#ck-jp").checked, prog, friend: [...app.querySelectorAll(".ck-friend")].map(x => x.value.trim().replace(/;/g, ",")).filter(Boolean).join("; ") }); go("done", { friendHit: null, repeat: null }); });
       return;
     }
@@ -4315,15 +4345,18 @@ function wireDesk() {
     $("#dk-squads").innerHTML = e.squads.map((s, i) => `<button type="button" data-sq="${i}" aria-pressed="${i === sq}">${CK.locked(e, i) ? "🔒 " : ""}${esc(CFG.normT(s))}<small>${CK.locked(e, i) ? "Closed · " : ""}${l.filter(r => r.squad === i).length} checked in${l.some(r => r.squad === i && !r.paid) ? ` · ${l.filter(r => r.squad === i && !r.paid).length} not paid` : ""}</small></button>`).join("");
     const c = CK.counts(e, sq, l), sample = SC.roster(e, sq, true).length;
     // Bowl with: bowlers already on a lane in this squad first, then every other member (they join this pair when they pay).
-    const nm = m => `${m.first} ${m.last}`.trim(), seenN = new Set(), allM = CK.members().map(m => ({ member: m.member, first: m.first, last: m.last })).concat(SHEET.names().map(x => ({ member: x.member || "name:" + x.full, first: x.first || x.full, last: x.first ? x.last : "" })))
+    const nm = m => `${m.first} ${m.last}`.trim(), seenN = new Set(), allM = CK.members().map(m => ({ member: m.member, first: m.first, last: m.last, nick: m.nick })).concat(SHEET.names().map(x => ({ member: x.member || "name:" + x.full, first: x.first || x.full, last: x.first ? x.last : "" })))
       .filter(m => { const k = nm(m).toLowerCase(); if (!k || seenN.has(k)) return false; seenN.add(k); return true; }).sort((a, b) => (a.last || a.first).localeCompare(b.last || b.first) || a.first.localeCompare(b.first));
-    const withOpts = (r, i) => { const fr = CK.friends(r.friend), want = (fr[i] || "").toLowerCase(), others = fr.filter((_, k) => k !== i).map(x => x.toLowerCase()), skip = x => others.includes(nm(x).toLowerCase()),
-        on = rs.filter(x => x !== r && x.lane && x.paid && !skip(x)), wait = rs.filter(x => x !== r && !x.paid && !skip(x)), onSet = new Set(rs.map(x => x.member)), sel = x => want && nm(x).toLowerCase() === want ? "selected" : "";
+    // Bowl-with lookup (Greg, Nov 28): search like Find yourself. Bowlers in this squad first (with their lane), then everyone on the member list.
+    const withHits = (r, i, q) => { const fr = CK.friends(r.friend), others = fr.filter((_, k) => k !== i).map(x => x.toLowerCase()), skip = x => others.includes(nm(x).toLowerCase()), onSet = new Set(rs.map(x => x.member));
       // once another pick is already on a lane, the group lives on that lane pair: bowlers on other pairs can't join
       const seated = rs.filter(x => x !== r && x.paid && x.lane && others.includes(nm(x).toLowerCase())), anchor = seated.length ? CK.pair(seated[0].lane) : null;
-      const known = on.concat(wait).concat(allM).some(x => want && nm(x).toLowerCase() === want); // a request for someone not in any list still shows as chosen
-      return `<option value="">Pick a bowler…</option>${want && !known ? `<option value="keep" selected>${esc(fr[i])}</option>` : ""}${on.length ? `<optgroup label="On a lane now">${on.map(x => { const o = x.lane % 2 ? x.lane + 1 : x.lane - 1, laneFull = r.lane !== x.lane && c[x.lane] >= cf.max, otherOk = o >= cf.first && o <= cf.last && (r.lane === o || c[o] < cf.max), full = laneFull && !otherOk, away = anchor != null && CK.pair(x.lane) !== anchor;
-          return `<option value="${esc(x.member)}" ${sel(x)} ${(full || away) && !sel(x) ? "disabled" : ""}>${esc(nm(x))} (lane ${x.lane}${away ? ` · not on lanes ${CK.pairName(anchor)}` : full ? " · pair full" : laneFull ? ` full · goes on lane ${o}` : ""})</option>`; }).join("")}</optgroup>` : ""}${wait.length ? `<optgroup label="Checked in, not paid yet">${wait.map(x => `<option value="${esc(x.member)}" ${sel(x)}>${esc(nm(x))} (no lane yet)</option>`).join("")}</optgroup>` : ""}<optgroup label="All bowlers">${allM.filter(m => m.member !== r.member && !onSet.has(m.member) && !skip(m)).map(m => `<option value="${esc(m.member)}" ${sel(m)}>${m.last ? `${esc(m.last)}, ${esc(m.first)}` : esc(m.first)}</option>`).join("")}</optgroup>`; };
+      const here = rs.filter(x => x !== r && !skip(x) && FP.match(q, Object.assign({ nick: (allM.find(m => m.member === x.member) || {}).nick }, x))).sort((a, b) => (!!b.lane - !!a.lane) || (a.lane || 0) - (b.lane || 0)).map(x => {
+        if (!(x.paid && x.lane)) return { v: x.member, name: nm(x), sub: "Checked in, not paid yet (no lane)" };
+        const o = x.lane % 2 ? x.lane + 1 : x.lane - 1, laneFull = r.lane !== x.lane && c[x.lane] >= cf.max, otherOk = o >= cf.first && o <= cf.last && (r.lane === o || c[o] < cf.max), full = laneFull && !otherOk, away = anchor != null && CK.pair(x.lane) !== anchor;
+        return { v: x.member, name: nm(x), sub: `Lane ${x.lane}${away ? ` · not on lanes ${CK.pairName(anchor)}` : full ? " · pair full" : laneFull ? ` full · goes on lane ${o}` : ""}`, dis: full || away }; });
+      const rest = !q ? [] : allM.filter(m => m.member !== r.member && !onSet.has(m.member) && !skip(m) && FP.match(q, m)).slice(0, 8).map(m => ({ v: m.member, name: nm(m), label: m.last ? `${m.last}, ${m.first}` : m.first, sub: `${SHEET.num(m.member) ? "#" + SHEET.num(m.member) + " · " : ""}${m.nick ? `goes by ${m.nick} · ` : ""}not checked in for this squad` }));
+      return here.concat(rest).slice(0, q ? 8 : 12); };
     const wmax = CK.withMax(e);
     const grp = (() => { const m = new Map(rs.map(r => [r, new Set([r])])); rs.forEach(r => CK.friends(r.friend).forEach(n => { const f = CK.friendOne(rs, sq, n, r); if (!f) return; const a = m.get(r), b2 = m.get(f); if (a === b2) return; b2.forEach(x => { a.add(x); m.set(x, a); }); }));
       return r => { const g = m.get(r); if (!g || g.size < 2) return ""; const lanes = [...new Set([...g].filter(x => x.lane).map(x => x.lane))].sort((a, b) => a - b), waiting = [...g].filter(x => !x.lane).length;
@@ -4362,7 +4395,7 @@ function wireDesk() {
             <button type="button" class="btn btn-primary dk-setsave" data-setsave>Save</button></div>`)(DKSET[r.member + ":" + r.squad] || {})}</div>
         <div class="dk-ctl">
           <label class="field"><span>Lane</span><select data-act="lane" ${r.paid ? "" : "disabled"}>${r.paid ? laneOpts(r) : `<option>After paid</option>`}</select></label>
-          <div class="field dk-with"><span>Bowl with${wmax > 1 ? ` (up to ${wmax})` : ""}</span><div class="dk-with2" style="--n:${wmax}">${Array.from({ length: wmax }, (_, i) => `<select data-act="with" data-i="${i}" aria-label="Bowl with ${i + 1}" ${i && !CK.friends(r.friend)[i - 1] ? "disabled" : ""}>${withOpts(r, i)}</select>`).join("")}</div></div>
+          <div class="field dk-with"><span>Bowl with${wmax > 1 ? ` (up to ${wmax})` : ""}</span><div class="dk-with2" style="--n:${wmax}">${Array.from({ length: wmax }, (_, i) => FP.html({ attrs: `data-act="with" data-i="${i}"`, value: CK.friends(r.friend)[i] || "", ph: i ? "Another" : "Find a bowler", label: `Bowl with ${i + 1}`, dis: i && !CK.friends(r.friend)[i - 1] })).join("")}</div></div>
           
           <div class="field dk-grp"><span>Progressive</span><div class="dk-boxes">${[10, 20].map(v => `<label class="dk-box"><input type="checkbox" data-act="prog" data-v="${v}" ${r.prog === v ? "checked" : ""} ${(r.isNew ? 10 : 20) !== v ? `disabled title="${r.isNew ? "New members: $10 only" : "$10 is for new members"}"` : ""}>$${v}</label>`).join("")}</div></div>
           <div class="field dk-grp"><span>Jackpot</span><div class="dk-boxes"><label class="dk-box"><input type="checkbox" data-act="jp" ${r.jackpot ? "checked" : ""}>$4</label></div></div>
@@ -4400,12 +4433,15 @@ function wireDesk() {
         CK.put(`9tap-mycheckin:${e.date}`, CK.mine(e).filter(k => k !== `${me.member}:${sq}`));
         draw(); msg(`Removed ${me.first} ${me.last} from the ${e.squads[sq]} squad.`);
       });
+      row.querySelectorAll(".fp[data-act=with]").forEach(box => FP.wire(box, { hits: q => { const [, me] = r(); return me ? withHits(me, +box.dataset.i || 0, q) : []; },
+        none: (q, n) => n && !/\s/.test(q) ? "" : `<button type="button" class="ck-hit fp-hit fp-new" data-v="text:${esc(q)}" data-n="${esc(q)}"><b>Use “${esc(q)}” as typed</b><span>${n ? "Someone not in this list: " : "Not on the member list: "}a new bowler. They're put together once both have checked in and paid.</span></button>`,
+        pick: v => { box.value = v; box.dispatchEvent(new Event("change")); } }));
       row.querySelectorAll("[data-act]").forEach(el => el.addEventListener("change", () => {
         const [L, me] = r(), act = el.dataset.act;
         if (act === "lane") { me.lane = +el.value; const rp = CK.repeatOf(e, L, me, me.lane); msg(rp ? `Heads up: ${me.first} ${me.last} already bowled lanes ${CK.pairName(CK.pair(me.lane))} in the ${rp} squad today. Moved to lane ${me.lane} anyway.` : `${me.first} ${me.last} moved to lane ${me.lane}.`); }
         if (act === "with" && el.value === "keep") return;
         if (act === "with") { const i = +el.dataset.i || 0, arr = CK.friends(me.friend), f = el.value && L.find(x => x.member === el.value && x.squad === sq), m = el.value && (CK.members().find(x => x.member === el.value) || SHEET.names().map(x => ({ member: x.member || "name:" + x.full, first: x.full, last: "" })).find(x => x.member === el.value));
-          arr[i] = f ? `${f.first} ${f.last}` : m ? `${m.first} ${m.last}`.trim() : ""; me.friend = arr.filter(Boolean).join("; ");
+          arr[i] = f ? `${f.first} ${f.last}` : m ? `${m.first} ${m.last}`.trim() : String(el.value || "").startsWith("text:") ? el.value.slice(5).replace(/;/g, ",").trim() : ""; me.friend = arr.filter((x, k) => x && arr.findIndex(y => y && y.toLowerCase() === x.toLowerCase()) === k).join("; "); // the same name twice counts once
           if (!el.value) msg(me.friend ? `${me.first} ${me.last} now wants to bowl with ${CK.friends(me.friend).join(" and ")}.` : `${me.first} ${me.last} has no bowl-with request now.`); }
         if (act === "with" && el.value) { const f = L.find(x => x.member === el.value && x.squad === sq && x.paid && x.lane);
           if (!f) msg(`Noted: ${me.first} ${me.last} wants to bowl with ${CK.friends(me.friend).join(" and ")}. They go on the same lane once they're checked in for this squad and paid.`);
