@@ -120,6 +120,7 @@ p { margin: 0; }
 .head-cta { padding: 10px 14px; white-space: nowrap; }
 .brand-name small { white-space: nowrap; }
 .menu-btn { display: none; background: none; border: 2px solid var(--on-deep-muted); color: var(--on-deep); border-radius: var(--radius); padding: 7px 10px; font: 700 .85rem var(--font-body); cursor: pointer; }
+@media (min-width: 1221px) and (max-width: 1360px) { .nav a { width: 112px; padding-right: 40px; } .head-row { gap: 12px; } }
 @media (max-width: 1220px) {
   .menu-btn { display: inline-flex; margin-right: auto; }
   .head-cta { display: none; }
@@ -178,6 +179,8 @@ span.mock-pic.mock-pic { position: relative; display: block; overflow: hidden; a
 .ticket-tear::before { left: -11px; } .ticket-tear::after { right: -11px; }
 .ticket-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: .85rem; color: #56686d; }
 .ticket-foot .btn { flex: none; padding: 10px 14px; }
+.ticket-btns { display: flex; flex: none; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.dash .ticket-foot .btn.btn-dark { background: #14323a; }
 @media (max-width: 880px) { .ticket { justify-self: stretch; width: 100%; max-width: 460px; } }
 @media (max-width: 400px) { .ticket-foot { flex-direction: column; align-items: stretch; } }
 
@@ -446,7 +449,7 @@ tr.podium td:first-child { font-weight: 700; color: var(--accent); }
 input, select, textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; width: 100%; }
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .search { max-width: 280px; }
-.foot-note { font-size: .84rem; color: var(--muted); margin-top: 12px; max-width: 70ch; }
+.foot-note { font-size: .84rem; color: var(--muted); margin-top: 12px; }
 
 .podium-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 22px; }
 .pc { border-top: 4px solid var(--line); }
@@ -456,6 +459,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .pc .s { display: flex; gap: 18px; margin-top: 10px; font-size: .9rem; color: var(--muted); }
 .pc .s b { font-family: var(--font-num); color: var(--ink); font-weight: 600; }
 @media (max-width: 700px) { .podium-cards { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .res-x { display: none; } .res-tbl th, .res-tbl td { padding-left: 8px; padding-right: 8px; } }
 
 .archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .archive a { text-align: center; text-decoration: none; font-family: var(--font-num); font-weight: 600; padding: 10px 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -514,7 +518,7 @@ details ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
 .fact-tile { display: grid; gap: 4px; }
 .fact-tile b { font-size: 2rem; font-weight: 600; color: var(--accent); line-height: 1.1; }
 .fact-tile span { color: var(--muted); font-size: .9rem; }
-.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.people { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); grid-auto-rows: 1fr; gap: 14px; }
 .person { display: flex; align-items: center; gap: 14px; }
 .person b { display: block; }
 .person span:not(.initials) { color: var(--muted); font-size: .9rem; }
@@ -584,6 +588,10 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .fl-table td em { color: #c7362b; font-style: normal; font-weight: 700; }
 .fl-date b { font-family: var(--font-num); font-size: .95rem; }
 .fl-sq { font-family: var(--font-num); white-space: nowrap; }
+.fl-t { font-style: normal; } .fl-t + .fl-t::before { content: " · "; }
+@media (max-width: 640px) { .fl-t { display: block; } .fl-t + .fl-t::before { content: none; } .fl-table td:nth-child(2), .fl-table td:nth-child(2) em, .fl-table td:nth-child(2) span { white-space: normal; } }
+.fl-sponsors .word-logo { display: inline-flex; font-size: .95rem; }
+.fl-sponsors .word-logo small { font-size: .5rem; }
 .fl-addr { font-size: .78rem; }
 .fl-table tr.inv td { background: #fbefee !important; }
 .fl-note { margin: 10px 0 14px; font-size: .78rem; color: #3a4d52; }
@@ -735,7 +743,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .dk-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid #0f2f3a; background: #eef3f4; margin-bottom: 14px; }
 .dk-locked b { display: block; font-size: 1.05rem; } .dk-locked span { color: var(--muted); font-size: .9rem; }
 .dk-row.locked { opacity: .72; } .dk-row.locked .dk-del { visibility: hidden; }
-.dt-grid td.dt-act { display: flex; gap: 6px; align-items: center; }
+.dt-grid td.dt-act { white-space: nowrap; } .dt-grid td.dt-act > * + * { margin-left: 6px; }
 .dt-grid td.dt-act .ck-back { padding: 6px 4px; }
 .dt-grid .dt-delbtn { color: #b3261e; }
 .dt-grid .dt-btn { min-height: 36px; padding: 0 14px; }
@@ -751,6 +759,7 @@ body.staff .jump { right: 10px; bottom: 10px; gap: 6px; }
 body.staff .jump button { min-width: 40px; width: 40px; min-height: 40px; padding: 0; font-size: 1.1rem; opacity: .75; }
 body.staff .jump button:hover, body.staff .jump button:focus-visible { opacity: 1; }
 body.staff .jump button span { display: none; }
+body:has(input:focus, select:focus, textarea:focus) .jump { display: none; } /* never cover the box being typed in */
 .dk-who small.dk-grpline { color: #0f2f3a; font-weight: 700; }
 .dk-who b { font-size: 1.05rem; }
 .dk-who small { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
@@ -841,7 +850,7 @@ body.staff .jump button span { display: none; }
 .su-squads { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .su-squads input { text-align: center; font: 700 1.05rem var(--font-num); }
 .su-sum { margin: 18px 0 14px; line-height: 1.55; }
-.su-main { padding-block: 18px 44px; max-width: 1040px; }
+.su-main { padding-block: 18px 44px; }
 .su-head p { max-width: 60ch; }
 .su-pane { display: grid; gap: 16px; align-items: start; } .su-pane[hidden], .dk-poster[hidden] { display: none; }
 @media (min-width: 860px) { .su-pane { grid-template-columns: 1fr 1fr; } .su-wide { grid-column: 1 / -1; } }
@@ -858,7 +867,7 @@ body.staff .jump button span { display: none; }
 .su-tabs button { flex: 1 1 0; }
 .su-hcf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; font-weight: 600; }
 .su-hcf .su-mini { width: 5.5em; }
-.su-downs { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr)); gap: 6px; margin: 8px 0; max-width: calc(var(--cols, 8) * 96px); } /* even rows: 16 pairs = 2 rows of 8 (Greg, Nov 28) */
+.su-downs { display: grid; grid-template-columns: repeat(var(--cols, 8), minmax(0, 1fr)); gap: 6px; margin: 8px 0; } /* even rows: 16 pairs = 2 rows of 8 (Greg, Nov 28) */
 @media (max-width: 760px) { .su-downs { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .su-downs button { font: inherit; font-weight: 700; min-width: 0; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--card, #fff); color: inherit; cursor: pointer; }
 .su-downs button[aria-pressed="true"] { background: #c7362b; border-color: #c7362b; color: #fff; text-decoration: line-through; }
@@ -1016,6 +1025,8 @@ body.tv-mode { background: #0b1f26; }
 .bw-board .ck-back { padding: 4px 0; }
 .lv-top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
 .lv-top .sc-seg { flex: 1 1 320px; }
+#sc-squads button, #lv-sq button { flex: 1 1 0; min-width: 0; }
+@media (max-width: 560px) { .staff-nav { flex-wrap: wrap; overflow: visible; } .sc-seg.sc-lanes { flex-wrap: wrap; overflow: visible; } .sc-lanes button { flex: 1 0 calc(25% - 6px); } }
 .lv-tv { flex: none; }
 .lv-board td small { display: block; font-size: .8rem; }
 .lv-board td.g small, .tv-board td.g small { display: block; font-size: .72em; color: var(--muted); font-weight: 400; }
@@ -1030,7 +1041,11 @@ body.tv-mode { background: #0b1f26; }
 .lv-ctl-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .lv-demo { flex: 1 1 100%; display: flex; gap: 8px; align-items: flex-start; font-size: .92rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
 .lv-demo input { margin-top: 3px; }
-.lv-off { max-width: 640px; }
+.lv-ctl > .lv-demo:first-child { border-top: 0; padding-top: 0; }
+.lv-off { padding: 22px 24px; }
+.lv-off p { margin-top: 10px; }
+.lv-short { display: none; }
+@media (max-width: 560px) { .lv-short { display: block; } .lv-long { display: none; } }
 .lv-off h3 { margin-top: 0; }
 .tv-off { text-align: center; margin-top: 14vh; color: #e8efed; }
 .tv-off-k { font-size: 3vh; letter-spacing: .12em; text-transform: uppercase; color: var(--maple); margin: 0; }
@@ -1064,6 +1079,19 @@ body.tv-mode { background: #0b1f26; }
 .tv-top { flex: none; padding: 0 3vw; background: #0b1f26; border-bottom: .4vh solid var(--maple); position: relative; z-index: 2; }
 .tv-board { table-layout: fixed; }
 .tv-top .tv-board tbody tr:last-child td { border-bottom: 0; }
+.tv-board td:nth-child(2) small { display: block; line-height: 1.2; }
+@media (max-width: 700px) {
+  .tv-head { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px 18px; }
+  .tv-head img { height: 40px; } .tv-head b { font-size: 1.2rem; } .tv-head span { font-size: .85rem; }
+  .tv-clock { font-size: 1.2rem !important; } .tv-fs { display: none; } .tv-sync { font-size: .7rem; right: 16px; }
+  .tv-top, .tv-scroll { padding-inline: 12px; }
+  .tv-board { table-layout: auto; font-size: 1rem; } .tv-board col { width: auto !important; }
+  .tv-board th { font-size: .7rem; padding: 8px 6px; } .tv-board td { padding: 6px; }
+  .tv-board td:nth-child(2) b { font-size: 1.05rem; } .tv-board td small { font-size: .75rem; } .tv-board .lv-tot b { font-size: 1.2rem; }
+  .tv-board th:not(:first-child):not(:nth-child(2)):not(:last-child), .tv-board td:not(:first-child):not(:nth-child(2)):not(:last-child) { display: none; }
+  .tv-board .lv-rank { width: 32px; } .tv-empty { font-size: 1.2rem; }
+  .tv-off-n { font-size: 2.2rem; } .tv-off-k { font-size: .9rem; }
+}
 .tv-empty { font-size: 4vh; text-align: center; margin-top: 30vh; color: #b9c7c4; }
 .staff-head { position: sticky; top: 0; z-index: 20; background: var(--deep); color: var(--on-deep); border-bottom: 3px solid var(--maple); }
 .staff-row { display: flex; align-items: center; gap: 12px; min-height: 56px; flex-wrap: wrap; padding-block: 6px; }
@@ -1137,7 +1165,7 @@ main:has(> .champs-band:last-child) + .site-foot { margin-top: 0; }
 .dash .ticket.next{background:transparent!important;box-shadow:none!important;isolation:isolate;filter:drop-shadow(0 14px 22px rgba(0,0,0,.18))}
 .dash .ticket.next::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#faf1de;--m:radial-gradient(circle 12px at 0 var(--ty,70%),transparent 11.5px,#000 12px),radial-gradient(circle 12px at 100% var(--ty,70%),transparent 11.5px,#000 12px);-webkit-mask:var(--m);-webkit-mask-composite:source-in;mask:var(--m);mask-composite:intersect}
 .dash .ticket-tear::before,.dash .ticket-tear::after{display:none}.dash .ticket.next .ticket-tear{margin-left:-8px;margin-right:-8px}
-.dash .ticket .ticket-center{font-family:var(--font-display);font-size:2.1rem;letter-spacing:.005em;text-transform:uppercase;margin-top:6px;line-height:1}.dash .ticket.next{padding:18px 22px 16px}.dash .ticket-date{margin-top:8px}.dash .ticket-day{font-size:3.4rem}.dash .ticket-squads{margin-top:14px}.dash .ticket-squads span{padding:8px 4px}.dash .ticket-tear{margin:16px -22px 16px}.dash .ticket-foot{font-size:15px}.dash .champ{align-items:start}.dash .c.champ{display:flow-root}.dash .champ .ph{float:left;width:250px;aspect-ratio:1/1;margin:0 22px 10px 0}.dash .champ .mini{gap:18px;flex-wrap:nowrap}.dash .champ .mini b{font-size:25px}.dash .champ .mini span{font-size:13px}.dash .champ h3{font-size:40px}.dash .champ .btn{margin-top:4px}
+.dash .ticket .ticket-center{font-family:var(--font-display);font-size:2.1rem;letter-spacing:.005em;text-transform:uppercase;margin-top:6px;line-height:1}.dash .ticket.next{padding:18px 22px 16px}.dash .ticket-date{margin-top:8px}.dash .ticket-day{font-size:3.4rem}.dash .ticket-squads{margin-top:14px}.dash .ticket-squads span{padding:8px 4px}.dash .ticket-tear{margin:16px -22px 16px}.dash .ticket-foot{font-size:15px}.dash .champ{align-items:start}.dash .c.champ{display:flow-root}.dash .champ .ph{float:left;width:250px;aspect-ratio:1/1;margin:0 22px 10px 0}.dash .champ .mini{gap:10px 18px;flex-wrap:wrap}.dash .champ .mini b{font-size:25px}.dash .champ .mini span{font-size:13px}.dash .champ h3{font-size:40px}.dash .champ .btn{margin-top:4px}
 .dash .ticket .up{font-size:16px;margin-top:10px}.dash .ticket .up li{padding:5px 0}.dash .ticket .up span{color:var(--muted);font-size:14px}
 .dash .ticket .up-h{font-size:.74rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:#56686d;padding-top:10px!important}
 .dash .ticket-foot .btn{background:#c7362b;color:#fff;border-radius:6px;font-weight:800}
@@ -1235,7 +1263,7 @@ main:has(> .champs-band:last-child) + .site-foot { margin-top: 0; }
 .dash .wg:empty::after{content:"No champions posted for this month yet.";color:var(--muted)}
 .dash .jp-how{color:var(--muted);font-size:17px;margin:0 0 12px;max-width:none}
 .dash .jp-list{max-width:none}
-.jp-key{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.jp-key{list-style:none;margin:0 0 14px;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:1000px){.jp-key{grid-template-columns:repeat(2,minmax(0,1fr))}}.jp-key .k-ms{border-left-color:#2f6f7a}
 .jp-key li{display:grid;gap:2px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);border-left-width:5px;background:#fff}
 .jp-key b{font-size:.95rem;color:var(--ink)}
 .jp-key span{font-size:.86rem;color:var(--muted);line-height:1.35}
@@ -1335,7 +1363,7 @@ main:has(> .dash) + .site-foot{margin-top:0}
       <div>
         <h4>9-Tap Tour Inc.</h4>
         <p>Handicap singles bowling tournaments across the Puget Sound. USBC certified.</p>
-        <p style="margin-top:10px">PO Box 931, Sumner, WA 98390<br>Message line: <span class="num">(253) 987-7975</span></p>
+        <p style="margin-top:10px">PO Box 931, Sumner, WA 98390<br>Message line: (253) 987-7975</p>
       </div>
       <div>
         <h4>Tour</h4>
@@ -1817,7 +1845,7 @@ const VIEWS = {
     <div class="grid">
       <div class="c champ">
         <button type="button" class="ph" data-photo="${c.id}" aria-haspopup="dialog" aria-label="Read ${esc(c.name)}'s story">${c.photo ? `<img src="img/members/${c.photo}.jpg" alt="${esc(c.name)}">` : mockPic(c, "cc-initials")}</button>
-        <div class="lbl">Latest champion · ${esc(fmtD(c.date))} · ${esc(c.where)}</div>
+        <div class="lbl">Latest champion · ${esc(fmtD(c.date))}</div>
         <h3>${esc(c.name)}</h3>
         ${c.head ? `<p class="head">${esc(c.head)}</p>` : ""}
         <div class="mini">${c.total ? `<div><b>${c.total}</b><span>Series</span></div>` : ""}${won ? `<div><b>${money(won)}</b><span>Won</span></div>` : ""}${c.entries ? `<div><b>${c.entries}</b><span>Entries</span></div>` : ""}${c.paid ? `<div><b>${money(c.paid)}</b><span>Paid out</span></div>` : ""}</div>
@@ -1831,7 +1859,7 @@ const VIEWS = {
         <div class="ticket-squads">${e.squads.map(s => `<span><b>${s}</b>squad</span>`).join("")}</div>
         ${later.length ? `<ul class="up">${later.map(x => `<li><b>${esc(fmtD(x.date))}</b><div>${esc(x.center)} <span>· ${x.tag ? esc(/Year End/.test(x.tag) ? "Year End" + (x.invite ? " (invite)" : "") : x.tag) : esc(x.city)}</span></div></li>`).join("")}</ul>` : ""}
         <div class="ticket-tear" aria-hidden="true"></div>
-        <div class="ticket-foot"><span>New members: arrive an hour early.</span><a class="btn btn-primary" href="#schedule">Full schedule</a></div>
+        <div class="ticket-foot"><span>New members: arrive an hour early.</span><span class="ticket-btns">${FIN.isDay(e) ? `<a class="btn btn-dark" href="#live">Live standings</a>` : ""}<a class="btn btn-primary" href="#schedule">Full schedule</a></span></div>
       </aside>
       <div class="c pot j"><div class="lbl">9-Tap Jackpot</div><div class="a num">${money(DATA.jackpot)}</div>${pct ? `<div class="bar" aria-hidden="true"><i style="width:${pct}%"></i></div>` : ""}<p>${pct ? `${pct}% of the record pot (${money(DATA.jackpotRecord)}). ` : ""}Start a game with seven straight strikes to win 80%.</p></div>
       <div class="c pot p"><div class="lbl">Progressive Pot</div><div class="a num">${money(DATA.progressive)}</div><p>Shared by the top three finishers who paid in. Unclaimed money rolls over.</p></div>
@@ -1848,7 +1876,7 @@ const VIEWS = {
           <div class="wg" id="champ-grid"></div>
         </div>
         <div id="cb-jp" hidden>
-          <ul class="jp-key" aria-label="How 9-count strings pay"><li class="k-jp"><b>9-Tap Jackpot</b><span>7 in a row from the start of a game</span></li><li class="k-gs"><b>Golden Shot</b><span>6 in a row from the start</span></li><li class="k-cn"><b>Consolation</b><span>Shorter strings, or 7 in the middle</span></li></ul>
+          <ul class="jp-key" aria-label="How 9-count strings pay"><li class="k-jp"><b>9-Tap Jackpot</b><span>7 in a row from the start of a game</span></li><li class="k-gs"><b>Golden Shot</b><span>6 in a row from the start</span></li><li class="k-ms"><b>Middle string</b><span>7 in a row in the middle of a game</span></li><li class="k-cn"><b>Consolation</b><span>Shorter strings from the start (Front-3, Front-4)</span></li></ul>
           <div class="pick"><input type="search" id="jp-find" class="find" placeholder="Search a name" aria-label="Search jackpot winners by name" autocomplete="off"><select id="jp-year" aria-label="Season">${jyrs.map(y => `<option>${y}</option>`).join("")}</select></div>
           <ol class="jp-list" id="jp-list"></ol>
         </div>
@@ -1870,11 +1898,11 @@ const VIEWS = {
     return `
     <section class="page-head"><div class="wrap">
       <p class="eyebrow">Fall 2026</p><h1>Schedule</h1>
-      <p>Squad times are local. Bowl as many squads as you like, but you can cash only once per tournament. Dec 16 and Dec 26 are bye weeks.</p>
+      <p>Squad times are local. Bowl as many squads as you like, but you can cash only once per tournament.</p>
       <p style="margin-top:14px"><a class="btn btn-primary" href="#print-schedule">Printable schedule</a></p>
     </div></section>${sections}
     <section class="wrap" style="padding-top:12px">
-      <p class="foot-note" style="max-width:none">The Year End Championship at Bowlero Lanes in Lakewood is invitation only. Quarterly championships may have eligibility rules for members who bowled that quarter. Looking for a past event? See <a class="link-more" href="#results">Results</a>.</p>
+      <p class="foot-note">Quarterly championships may have eligibility rules for members who bowled that quarter. Looking for a past event? See <a class="link-more" href="#results">Results</a>.</p>
     </section>`;
   },
 
@@ -1891,7 +1919,6 @@ const VIEWS = {
       : `<span aria-disabled="true" title="No tournaments">${m.slice(0, 3)}</span>`; }).join("");
     const events = HIST.inMonth(y, mo).map(x => `<a href="#results/${x.id}"${x === c ? ' aria-current="page"' : ""}>${esc(fmt(x.date, { month: "short", day: "numeric" }))} · ${esc(x.where)}</a>`).join("");
     const won = r => r[5] === "" || r[5] == null ? "" : +r[5] + (real ? (DATA.progressivePaid[r[1]] || 0) : 0);
-    const place = (r, i) => ["1st place", "2nd place", "3rd place"][i] + (/T$/.test(r[0]) ? " (tie)" : "");
     const initials = c.name.split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).slice(0, 2).map(w => w[0]).join("");
     const note = real ? `Prize shows the singles payout only. Michael Miller added ${money(1563)} from the Progressive Pot for ${money(2613)} total.`
       : c.final ? `<b>Posted from the tournament-day standings</b>${c.auto ? " automatically at midnight" : " when staff finalized the day"}. Everyone who bowled is listed. Prizes are added from the Tour's payout sheet.`
@@ -1910,7 +1937,8 @@ const VIEWS = {
     </div></section>
     <section class="wrap section" style="padding-bottom:0">
       <nav class="r-hist" aria-label="Browse past tournaments" onclick="if (event.target.closest('a[href^=&quot;#results/&quot;]')) RH_KEEP = true">
-        <div class="rh-row"><span class="rh-lab">Year</span><div class="rh-opts rh-months">${years.map(yr => `<a href="#results/${HIST.inYear(yr)[0].id}"${yr === y ? ' aria-current="page"' : ""}>${yr}</a>`).join("")}<a class="rh-older" href="#results-archive" onclick="document.getElementById('results-archive').scrollIntoView({ behavior: 'smooth' }); return false">Before<br>${oldest}</a></div></div>
+        <div class="rh-row"><span class="rh-lab">Year</span><div class="rh-opts rh-months">${years.map(yr => `<a href="#results/${HIST.inYear(yr)[0].id}"${yr === y ? ' aria-current="page"' : ""}>${yr}</a>`).join("")}<a class="rh-older" href="#results" aria-expanded="false" aria-controls="rh-old" onclick="const o = document.getElementById('rh-old'); o.hidden = !o.hidden; this.setAttribute('aria-expanded', !o.hidden); return false">Before<br>${oldest}</a></div></div>
+        <div class="rh-row" id="rh-old" hidden><span class="rh-lab">Before ${oldest}</span><div class="rh-opts rh-months">${DATA.archive.filter(([yr]) => parseInt(yr) < oldest).reverse().map(([yr, u]) => `<a href="${u}" target="_blank" rel="noopener" title="Opens the ${yr} results on the current site">${yr}</a>`).join("")}</div></div>
         <div class="rh-row"><span class="rh-lab">Month</span><div class="rh-opts rh-months">${months}</div></div>
         <div class="rh-row"><span class="rh-lab">Tournament</span><div class="rh-opts rh-events">${events}</div></div>
         <div class="rh-row"><span class="rh-lab">Search</span><div class="rh-find"><input id="all-find" class="find-all" type="search" placeholder="Find a bowler in every tournament" aria-label="Find a bowler in every tournament" autocomplete="off"><ol class="all-hits" id="all-hits" hidden></ol></div></div>
@@ -1924,26 +1952,17 @@ const VIEWS = {
       </article>
       ${newsletterCard(c)}
       </div>
-      <div class="podium-cards">${[0,1,2].filter(i => rows[i]).map(i => { const r = rows[i]; return `
-        <div class="panel pc ${i === 0 ? "first" : ""}">
-          <div class="p">${place(r, i)}</div><div class="n">${esc(r[1])}</div>
-          <div class="s"><span>Total <b>${r[4]}</b></span><span>Won <b>${(x => x ? money(x) : "–")(i === 0 ? (c.recap && !c.top[0][2] ? 0 : c.won) : won(r))}</b></span></div>
-        </div>`; }).join("")}
-      </div>
       ${real ? `<p class="foot-note" style="margin:-8px 0 22px">Mary Bridgman tied Kris Koepke for 3rd at 798. Winnings above include Progressive Pot shares.</p>` : ""}
       <div class="toolbar">
         <h2 style="font-size:1.8rem">${c.final ? "Final standings" : "All cashers"}</h2>
       </div>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Place</th><th>Bowler</th><th class="r">Hdcp</th><th class="r">Bonus</th><th class="r">Total</th><th class="r">Prize</th></tr></thead>
+      <div class="table-wrap"><table class="res-tbl">
+        <thead><tr><th>Place</th><th>Bowler</th><th class="r res-x">Hdcp</th><th class="r res-x">Bonus</th><th class="r">Total</th><th class="r">Prize</th></tr></thead>
         <tbody id="res-body"></tbody>
       </table></div>
-      <p class="foot-note">Totals are three games of pinfall plus handicap (best 3 of 4 at 4-game events). ${note}</p>
+      <p class="foot-note">Totals are three games of pinfall plus handicap and bonus pins (best 3 of 4 at 4-game events). ${note}</p>
     </section>
-    <section class="wrap section" id="results-archive">
-      <div class="section-head"><h2>Older seasons</h2><p>Seasons before ${oldest} open the results on the current site.</p></div>
-      <div class="archive">${DATA.archive.filter(([yr]) => parseInt(yr) < oldest).reverse().map(([yr, u]) => `<a href="${u}" target="_blank" rel="noopener">${yr}</a>`).join("")}</div>
-    </section>`;
+    `;
   },
 
   scores() {
@@ -1965,7 +1984,7 @@ const VIEWS = {
       <p class="sc-checkin" id="sc-checkin"></p>
       <div class="sc-demo" id="sc-demo" hidden></div>
       <div id="sc-body"></div>
-      <p class="foot-note">Bowlers come from the Desk: everyone paid for this squad, on the lane they were given. A squad loads once the Desk closes its check-in. Scores save to the Tour's data as they're entered, so every rover, the Standings and the TV see them. Handicap shown is per game (${TOUR.hcText()}, plus bonus pins).</p>
+      <p class="foot-note">Bowlers come from the Desk: everyone paid for this squad, on the lane they were given. Scores save to the Tour's data as they're entered, so every rover, the Standings and the TV see them. Handicap shown is per game (${TOUR.hcText()}, plus bonus pins).</p>
     </section>`;
   },
 
@@ -1973,8 +1992,7 @@ const VIEWS = {
 
   data() {
     return `
-    <section class="page-head sc-head"><div class="wrap"><h1>Check-ins &amp; members</h1><p>Edit the day's check-ins and the member list here. Every change saves to the Tour's data by itself.</p></div></section>
-    <div class="sc-bar"><div class="wrap"><div class="sc-row"><div class="sc-seg" id="dt-tabs"><button type="button" data-t="ck" aria-pressed="true">Check-ins</button><button type="button" data-t="mem" aria-pressed="false">Members</button></div></div></div></div>
+    <section class="page-head sc-head"><div class="wrap"><h1>Check-ins</h1><p>Edit the day's check-ins here. Every change saves to the Tour's data by itself. To change a member, use the <a class="link-more" href="#bowlers">Bowlers</a> page.</p></div></section>
     <section class="wrap sc-main">
       <div class="bw-top"><a class="btn btn-primary" href="#desk">← Desk</a><input id="dt-q" type="search" placeholder="Search by name or member #" autocomplete="off"><button type="button" class="btn btn-primary" id="dt-add" hidden>+ Add member</button></div>
       <p class="meta" id="dt-info"></p>
@@ -2009,7 +2027,7 @@ const VIEWS = {
       <p class="meta" id="dt-info"></p></div>
       <div class="dt-wrap bw-scroll"><table class="dt-grid" id="dt-grid"></table></div>
       <div id="dt-msg" class="toast" hidden></div>
-      <p class="foot-note">Hdcp is always worked out from the average: ${TOUR.hcText()} (set on Setup → Tour). Bonus pins (0 to 5) are added on top. Changes reach the Desk, check-in, scores and standings right away. Phone and email aren't shown here.</p>
+      <p class="foot-note">Hdcp is always worked out from the average: ${TOUR.hcText()}. Set it on Setup → Tour. Bonus pins (0 to 5) are added on top. Changes reach the Desk, check-in, scores and standings right away. Phone and email aren't shown here.</p>
     </section>`;
   },
 
@@ -2020,7 +2038,7 @@ const VIEWS = {
       <div class="panel lv-ctl">
         ${f ? `<div><h3>Final · posted to Results</h3><p class="meta">${esc(e.center)}, ${esc(fmt(e.date))} ${f.auto ? "finalized by itself at midnight" : "was finalized"}. Public Standings and the TV now point to <a class="link-more" href="#results/${f.id}">the results page</a>.</p></div>
           <div class="lv-ctl-btns">${FIN.blocked(e) ? "" : `<button type="button" class="btn btn-primary" id="lv-refin">Update results</button>`}<button type="button" class="btn btn-ghost" id="lv-reopen">Reopen day</button></div>`
-        : `<div><h3>${FIN.isDay(e) ? "Finalize the day" : `Finalize ${esc(fmt(e.date))}`}</h3><p class="meta">When the last squad is done, finalize to post these standings as the ${esc(e.center)} results page. ${FIN.isDay(e) ? "If nobody does, it happens by itself at midnight." : e.date > TODAY_ISO ? "" : "This tournament was not finalized on its day."}</p></div>
+        : e.date > TODAY_ISO ? "" : `<div><h3>${FIN.isDay(e) ? "Finalize the day" : `Finalize ${esc(fmt(e.date))}`}</h3><p class="meta">When the last squad is done, finalize to post these standings as the ${esc(e.center)} results page. ${FIN.isDay(e) ? "If nobody does, it happens by itself at midnight." : e.date > TODAY_ISO ? "" : "This tournament was not finalized on its day."}</p></div>
           ${FIN.blocked(e) ? `<p class="meta dk-warn">${esc(FIN.blocked(e))}</p>` : `<div class="lv-ctl-btns"><button type="button" class="btn btn-primary" id="lv-fin">Finalize day</button></div>`}`}
         ${FIN.isDay(e) ? "" : `<label class="lv-demo"><input type="checkbox" id="lv-demo"${FIN.demo() ? " checked" : ""}> Demo mode: show these standings as live on the public Standings page and the TV, even though there's no tournament today</label>`}
       </div>`;
@@ -2030,9 +2048,10 @@ const VIEWS = {
       <p>${board ? `${esc(e.center)} · ${esc(e.city)} · ${esc(longDate(e.date))}${!staff && !FIN.isDay(e) ? " · Demo" : ""}` : "Live scores on tournament day"}</p>
     </div></section>
     <section class="wrap sc-main lv-main" data-live>${ctl}
-      ${board ? `<div class="lv-top"><div class="sc-seg" id="lv-sq"></div><a class="btn btn-ghost lv-tv" href="#tv" target="${staff ? "_blank" : "_self"}">Show on a TV</a></div>
+      ${board ? `<div class="lv-top"><div class="sc-seg" id="lv-sq"></div>${staff ? `<a class="btn btn-ghost lv-tv" href="#tv" target="_blank">Show on a TV</a>` : ""}</div>
       <div id="lv-body"></div>
-      <p class="foot-note">Each game counts its score plus handicap plus bonus pins (small number = scratch). HDCP: 36 + 5 under a name means 36 handicap plus 5 bonus pins a game; the Hdcp and Bonus columns show the totals for the games counted so far, and Total = Scratch + Hdcp + Bonus. Standings update on their own as rovers enter scores${CFG.get(e).count < SC.games(e) ? ` and the best ${CFG.get(e).count} of ${SC.games(e)} games counting` : ""}. ${staff ? "The public page shows them only on tournament day; once the day is finalized (or at midnight) they become that event's Results page." : "When the day is final they move to Results."}</p>`
+      <p class="foot-note lv-short">Total = scratch + handicap + bonus pins. Standings update on their own as rovers enter scores.</p>
+      <p class="foot-note lv-long">Each game counts its score plus handicap plus bonus pins (small number = scratch). HDCP: 36 + 5 under a name means 36 handicap plus 5 bonus pins a game; the Hdcp and Bonus columns show the totals for the games counted so far, and Total = Scratch + Hdcp + Bonus. Standings update on their own as rovers enter scores${CFG.get(e).count < SC.games(e) ? ` and the best ${CFG.get(e).count} of ${SC.games(e)} games counting` : ""}. ${staff ? "The public page shows them only on tournament day; once the day is finalized (or at midnight) they become that event's Results page." : "When the day is final they move to Results."}</p>`
       : FIN.offHTML(e)}
     </section>`;
   },
@@ -2137,7 +2156,7 @@ const VIEWS = {
           </div>
           <div class="su-q"><span class="sc-lbl">Start placing bowlers at</span>${seg("su-dir", [["up", `Lane <span id="su-lo"></span>, counting up`], ["down", `Lane <span id="su-hi"></span>, counting down`]], "")}</div></div>
         <div class="panel su-card"><h3>Bowlers per lane</h3>
-          <div class="su-q"><span class="sc-lbl">Bowlers per lane</span>${step("su-max", 3, "bowlers")}</div>
+          <div class="su-q">${step("su-max", 3, "bowlers")}</div>
           <div class="su-q"><span class="sc-lbl">How to fill</span>${seg("su-fill", [["lane", "Fill each lane first"], ["spread", "One per lane, then wrap"]], "")}</div>
           <label class="ck-tog"><input type="checkbox" id="su-over"> <span>When every lane is full, allow up to <input id="su-overmax" type="number" inputmode="numeric" min="2" max="10" class="su-mini"> per lane</span></label></div>
         <div class="panel su-card su-wide su-sumcard"><h3>This venue</h3><div id="su-vsum"></div></div>
@@ -2245,7 +2264,7 @@ const VIEWS = {
         <thead><tr><th>Rank</th><th>Bowler</th><th>Points</th><th class="r">Total</th></tr></thead>
         <tbody id="boy-body">${rows}</tbody>
       </table></div>
-      <p class="foot-note">Top 25 shown. ${y === 2025 ? "" : "<b>Sample standings for this mockup.</b> "}In the new site this table would update after every tournament instead of living in a PDF. Past seasons: <a class="link-more" href="#results">tournament results by year</a>.</p>
+      <p class="foot-note">${sb || y === 2025 || y === 2026 ? `Top ${boy.length} as of ${sb && sb.asOf ? new Date(sb.asOf + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : y === 2025 ? "Sep 1, 2025" : "Aug 4, 2026"}, from the Tour's posted standings.` : "<b>Sample standings for this mockup.</b>"} Past seasons: <a class="link-more" href="#results">tournament results by year</a>.</p>
     </section>`;
   },
 
@@ -2284,7 +2303,7 @@ const VIEWS = {
             <div class="field"><label for="avg">9-Tap average</label><input id="avg" type="number" inputmode="numeric" min="100" max="260" value="185"></div>
             <div class="field"><label for="bonus">Your bonus pins (0 to 5)</label><input id="bonus" type="number" inputmode="numeric" min="0" max="5" value="1"></div>
           </div>
-          <p class="foot-note" style="margin-top:8px">Bonus pins: you earn 1 for every 3 tournaments you bowl without cashing, up to 5. They're added to your handicap every game and come off when you cash (<a class="link-more" href="#rules" data-rule="14">Rule 14</a>).</p>
+          <p class="foot-note" style="margin-top:8px">Bonus pins: you earn 1 for every 3 entries that don't cash, up to 5. They're added to your handicap every game. When you cash, 1, 2 or 3 come off depending on your finish, and all of them after a win (<a class="link-more" href="#rules" data-rule="14">Rule 14</a>).</p>
           <dl class="hc-steps" aria-live="polite">
             <div><dt>Handicap <span id="hc-why"></span></dt><dd id="hc-base">31</dd></div>
             <div><dt>Bonus pins</dt><dd id="hc-bonus">+ 1</dd></div>
@@ -2323,7 +2342,7 @@ const VIEWS = {
     <section class="wrap section"><div class="two-col">
       <div class="story-body">
         <p class="lede">The 9-Tap Tour is a fun, professionally run tournament. Members bowl our standard "Beat the Board" format, with several squads to choose from at each event. Big payouts, special pots and 9-Tap scoring, where a nine on the first ball counts as a strike, bring a different kind of excitement to tournament bowling.</p>
-        <p>About one bowler in every five entries cashes. There are other ways to win too: the 9-Tap Jackpot, the Progressive Pot, high game pots, brackets, and scratch game and series pots. Several times a year the Tour runs special two-day tournaments with added money and bracket finals, plus doubles events and "Best 3 of 4" formats.</p>
+        <p>There are other ways to win besides the singles payout: the 9-Tap Jackpot, the Progressive Pot, high game pots, brackets, and scratch game and series pots. Several times a year the Tour runs special two-day tournaments with added money and bracket finals, plus doubles events and "Best 3 of 4" formats.</p>
         <p>Prize money is paid on site when each tournament ends, and results are posted online within an hour. Our rules are designed to protect members and keep play fair, and we're proud to be USBC certified.</p>
         <p>We hope you enjoy our tournaments, and if you do, we hope you'll tell other bowlers about us. Hope to see you at our next one!</p>
       </div>
@@ -2379,7 +2398,7 @@ const VIEWS = {
         <div class="panel">
           <h3 style="margin-bottom:12px">Call or write</h3>
           <div style="display:grid;gap:12px">
-            <div class="copy-row"><span>Message line <b class="num">(253) 987-7975</b></span><button class="copy-btn" type="button" data-copy="(253) 987-7975">Copy</button></div>
+            <div class="copy-row"><span>Message line <b>(253) 987-7975</b></span><button class="copy-btn" type="button" data-copy="(253) 987-7975">Copy</button></div>
             <div class="copy-row"><span>9-Tap Tour Inc., PO Box 931, Sumner, WA 98390</span><button class="copy-btn" type="button" data-copy="9-Tap Tour Inc., PO Box 931, Sumner, WA 98390">Copy</button></div>
           </div>
         </div>
@@ -2421,15 +2440,15 @@ const VIEWS = {
         <tbody>${ev.map(e => `<tr class="${e.invite ? "inv" : ""}">
           <td class="fl-date"><b>${md(e.date)}</b><span>${day(e.date)}</span></td>
           <td><b>${esc(e.center)}</b><span>${esc(e.city)}</span>${e.tag ? `<em>${esc(e.tag)}${e.invite ? " · invitation only" : ""}</em>` : ""}</td>
-          <td class="fl-sq">${e.squads.join(" · ")}</td>
+          <td class="fl-sq">${e.squads.map(s => `<i class="fl-t">${esc(s)}</i>`).join("")}</td>
           <td class="fl-addr">${e.addr ? `${esc(e.addr)}<span>${esc(e.city)} · ${esc(e.phone)}</span>` : `<span>${esc(e.city)}</span>`}</td></tr>`).join("")}</tbody>
       </table>
-      <p class="fl-note">Byes: Dec 16 and Dec 26. Arrive an hour early to sign up as a new member ($25). You can cash once per tournament. Look for the next schedule on the website.</p>
+      <p class="fl-note">Arrive an hour early to sign up as a new member ($25). You can cash once per tournament. Look for the next schedule on the website.</p>
       <div class="fl-champs">
         ${WALL().slice().sort((x, y) => y.date.localeCompare(x.date)).slice(0, 2).map(c => `<div>${wallPic(c, 64, 57)}<p><b>${esc(c.name)}</b>1st, ${esc(c.where)} · ${md(c.date)}${wallWon(c) ? `<br>Won ${money(wallWon(c))}` : ""}</p></div>`).join("")}
       </div>
       <footer class="fl-foot"><b>9taptour.com</b><span>Message line (253) 987-7975</span><span>PO Box 931, Sumner, WA 98390</span></footer>
-      <div class="fl-sponsors">${["storm","miller-lite","dexter","rain-city","heritage","carstar","command","south-tacoma-honda"].map(n => `<img src="img/${n}.png" alt="">`).join("")}</div>
+      <div class="fl-sponsors">${["storm","miller-lite","dexter","rain-city","heritage","carstar","command","south-tacoma-honda"].map(n => `<img src="img/${n}.png" alt="">`).join("")}<span class="word-logo">JD &amp; Co.<small>Jewelry</small></span><span class="word-logo fq">Fitness<span>Quest</span></span></div>
     </div></section>`;
   },
 
@@ -2480,7 +2499,7 @@ const VIEWS = {
           <label class="agree full"><input type="checkbox" id="f-agree"> I understand all 9-Tap Tour rules, and I'm responsible for the accuracy of the information on this application.</label>
           <div class="field full"><label for="f-sign">Signature (type your full name)</label><input id="f-sign" autocomplete="name"></div>
         </div>
-        <p class="foot-note">Office use: member #, average and handicap are filled in by a director.</p>
+        <p class="foot-note">Office use: member # and average are filled in by a director.</p>
         <div style="margin-top:18px"><button class="btn btn-primary" type="submit">Submit application</button></div>
         <div id="join-msg" hidden></div>
       </form>
@@ -2489,7 +2508,7 @@ const VIEWS = {
           <div class="section-head" style="margin-bottom:14px"><h2>On tournament day</h2></div>
           <ol class="checklist">
             <li><span class="dot">1</span><span>Arrive at least an hour before your squad.</span></li>
-            <li><span class="dot">2</span><span>Bring proof of average, like a copy of your league sheet. You can also look it up on <a class="link-more" href="https://www.bowl.com" target="_blank" rel="noopener">Bowl.com</a> under Find a… → Find a Member.</span></li>
+            <li><span class="dot">2</span><span>Bring proof of average, like a copy of your league sheet (or your Bowl.com listing).</span></li>
             <li><span class="dot">3</span><span>Pay your $25 membership in cash or check. A director reviews your average and approves you on the spot.</span></li>
           </ol>
         </div>
@@ -2497,7 +2516,7 @@ const VIEWS = {
           <h3 style="margin-bottom:12px">Questions before you join?</h3>
           <p class="meta">Call the message line or <a class="link-more" href="#contact">send the directors a message →</a></p>
           <div style="display:grid;gap:10px;margin-top:12px">
-            <div class="copy-row"><span>Message line <b class="num">(253) 987-7975</b></span><button class="copy-btn" type="button" data-copy="(253) 987-7975">Copy</button></div>
+            <div class="copy-row"><span>Message line <b>(253) 987-7975</b></span><button class="copy-btn" type="button" data-copy="(253) 987-7975">Copy</button></div>
             <div class="copy-row"><span>9-Tap Tour, PO Box 931, Sumner, WA 98390</span><button class="copy-btn" type="button" data-copy="9-Tap Tour, PO Box 931, Sumner, WA 98390">Copy</button></div>
           </div>
         </div>
@@ -3212,7 +3231,7 @@ function renderResults(q = "") {
   const t = q.trim().toLowerCase();
   const rows = CUR_RESULTS.filter(r => !t || r[1].toLowerCase().includes(t));
   body.innerHTML = rows.length ? rows.map(r => `<tr class="${/^[123]T?$/.test(r[0]) ? "podium" : ""}">
-    <td class="place">${r[0]}</td><td>${esc(r[1])}</td><td class="r num">${r[2]}</td><td class="r num">${r[3]}</td>
+    <td class="place">${r[0]}</td><td>${esc(r[1])}</td><td class="r num res-x">${r[2]}</td><td class="r num res-x">${r[3]}</td>
     <td class="r num"><b>${r[4]}</b></td><td class="r num">${r[5] ? money(r[5]) : "–"}</td></tr>`).join("")
     : `<tr><td colspan="6" class="meta">No cashers match "${esc(q)}". ${CUR_RESULTS.some(r => !r[5]) ? "Nobody by that name bowled this event." : `Only the top ${CUR_RESULTS.length} cashed at this event.`}</td></tr>`;
 }
@@ -3522,7 +3541,7 @@ function wireScores() {
   const roster = closed || SC.early[e.date + ":" + sq] ? SC.roster(e, sq) : [], state = SC.load(e, sq);
   const pairs = []; roster.forEach(b => { const p = Math.floor((b.lane - 1) / 2); let g = pairs.find(x => x.p === p); if (!g) pairs.push(g = { p, lanes: [p * 2 + 1, p * 2 + 2], items: [] }); g.items.push(b); });
   if (!roster.length && !closed && !SC.early[e.date + ":" + sq]) { const n = SC.roster(e, sq).length; $("#sc-lane-row").hidden = true;
-    $("#sc-body").innerHTML = `<div class="panel"><h3>Check-in is still open for this squad</h3><p class="meta">The ${esc(e.squads[sq])} squad's bowlers load here once the Desk closes its check-in${n ? ` (${n} paid so far)` : ""}.</p>${n ? `<button type="button" class="btn btn-ghost" id="sc-early">Load the ${n} paid bowlers now</button>` : ""}</div>`;
+    $("#sc-body").innerHTML = `<div class="panel"><h3>${esc(e.squads[sq])} squad isn't loaded yet</h3><p class="meta">This squad's bowlers load here once the Desk closes its check-in${n ? ` (${n} paid so far)` : ""}.</p>${n ? `<button type="button" class="btn btn-ghost" id="sc-early">Load the ${n} paid bowlers now</button>` : ""}</div>`;
     const eb = $("#sc-early"); if (eb) eb.addEventListener("click", () => { SC.early[e.date + ":" + sq] = true; route(); });
     document.querySelectorAll("#sc-squads [data-squad]").forEach(x => x.addEventListener("click", () => { SC.squad = +x.dataset.squad; SC.game = null; SC.lanes = null; route(); })); return; }
   if (!roster.length) { $("#sc-lane-row").hidden = true; $("#sc-body").innerHTML = `<div class="panel"><h3>No paid bowlers in this squad yet</h3><p class="meta">Bowlers show up here once they've checked in and the Desk has marked them paid (that's when they get a lane).${(() => { const n = CK.list(e).filter(r => r.squad === sq && !r.paid).length; return n ? ` ${n} checked in but not paid yet.` : ""; })()}</p></div>`;
@@ -4083,7 +4102,7 @@ function wireSetup() {
   tPick("su-games", "games"); tPick("su-count", "count");
   function tSum() {
     if (c.count > c.games) c.count = c.games;
-    [["su-games", c.games], ["su-count", c.count]].forEach(([id, v]) => $("#" + id).querySelectorAll("[data-v]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.v === String(v))); if (id === "su-count") b.disabled = +b.dataset.v > c.games; }));
+    [["su-games", c.games], ["su-count", c.count]].forEach(([id, v]) => $("#" + id).querySelectorAll("[data-v]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.v === String(v))); if (id === "su-count") { b.disabled = +b.dataset.v > c.games; b.hidden = b.disabled; if (b.dataset.v === "3") b.textContent = c.games === 3 ? "All 3" : "Best 3"; } }));
     const x = live(), n = x.last - x.first + 1, sq = x.squads, om = x.openMins, later = sq.slice(1).map(t => CFG.opensAt(t, om) ? `${esc(t)} squad at ${CFG.opensAt(t, om)}` : null).filter(Boolean), fee = v => v == null ? "not set" : money(v);
     $("#su-sum").innerHTML = `<ul class="su-sumlist">
       <li>${x.venueName ? (m => `<b>${m} lanes</b>${m < n ? ` (lanes ${CFG.downText(x)} out of service)` : ""} × ${x.max} = <b>${m * x.max} bowlers</b> per squad${x.overflow && x.overflowMax > x.max ? ` (up to ${m * x.overflowMax} when every lane is full)` : ""}.`)(CFG.order(x).length) : "<b>No venue picked yet.</b>"}</li>
@@ -4565,7 +4584,7 @@ function wireData(mode) {
       .sort((a, b) => (b.r._new ? 1 : 0) - (a.r._new ? 1 : 0) || String(a.r["Last name"] || "").localeCompare(String(b.r["Last name"] || "")) || String(a.r["First name"] || "").localeCompare(String(b.r["First name"] || "")));
     $("#dt-info").textContent = `${memRows().length} members · ${memRows().filter(r => String(r["Member #"] || "").trim()).length} with a member #`;
     const F = [["Member #", "num"], ["First name"], [SHEET.NICK], ["Last name"], ["Average", "num"], ["Hdcp", "num"], ["Bonus pins", "num"]], cell = (r, k) => k === SHEET.NICK ? SHEET.nickClean(r["First name"] || "", r["Last name"] || "", SHEET.nk(r)) : r[k];
-    const ed = r => r._new || editK === String(r["Full name"] || ""), cols = F.slice(0, 4).concat([["_act"]], F.slice(4));
+    const ed = r => r._new || editK === String(r["Full name"] || ""), cols = F.concat([["_act"]]);
     $("#dt-grid").innerHTML = `<thead><tr>${cols.map(([k]) => `<th>${k === "_act" ? "" : k}</th>`).join("")}</tr></thead><tbody>${all.map(({ r }) => `
       <tr data-k="${v(r["Full name"] || "")}" class="${r._new ? "new " : ""}${ed(r) ? "editing" : ""}">${cols.map(([k, t]) => k === "_act"
         ? `<td class="dt-act">${ed(r) ? `<button type="button" class="btn btn-primary dt-btn" data-save>Save</button><button type="button" class="ck-back" data-cancel>Cancel</button>` : `<button type="button" class="ck-back" data-edit>Edit</button><button type="button" class="ck-back dt-delbtn" data-delm>Delete</button>`}</td>`
@@ -4692,7 +4711,7 @@ const IMP = {
 function wireImport() {
   let head = [], data = [], map = {}, have = null, built = [];
   const type = () => $("#im-type").value, T = () => IMP.T[type()];
-  const help = () => { $("#im-help").innerHTML = `Goes to the <b>${esc(type())}</b> tab. Columns it can fill: ${T().cols.map(esc).join(", ")}. A row needs ${T().need.map(esc).join(" and ")}.${SHEET.key() ? "" : ` <b>This device isn't connected to the Google Sheet</b>, so you can preview but not import (Setup → connect with the staff key).`}`; };
+  const help = () => { $("#im-help").innerHTML = `Goes into the Tour's <b>${esc(type() === "Members" ? "member list" : T().label.replace(/ \(.*/, "").toLowerCase())}</b>. Columns it can fill: ${T().cols.map(esc).join(", ")}. A row needs ${T().need.map(esc).join(" and ")}.${SHEET.key() ? "" : ` <b>This device isn't connected to the Google Sheet</b>, so you can preview but not import (Setup → connect with the staff key).`}`; };
   const existing = () => { have = null; const t = type();
     return fetch(SHEET.URL + "?tabs=" + encodeURIComponent(t), { cache: "no-store" }).then(r => r.json()).then(j => { if (type() !== t) return; const rows = (j && j.data && j.data[t]) || [];
       have = new Set(); rows.forEach(r => { if (t === "Members") { if (String(r["Member #"] || "").trim()) have.add("#" + String(r["Member #"]).trim()); have.add("n:" + IMP.norm(r["Full name"])); } else have.add(IMP.key(t, r)); }); preview(); })
@@ -4876,7 +4895,8 @@ SHEET.flush(); SHEET.refresh().then(changed => { SHEET.startDay(); POTS.load(); 
 <div class="jump" id="jump" hidden><button type="button" data-j="top" aria-label="Back to top" title="Back to top">↑<span> Top</span></button><button type="button" data-j="bot" aria-label="Jump to bottom" title="Jump to bottom">↓<span> Bottom</span></button></div>
 <script>
 // Staff pages: floating Top / Bottom buttons once the page is long enough to scroll.
-(() => { const j = document.getElementById("jump"), sync = () => { j.hidden = !document.body.classList.contains("staff") || document.documentElement.scrollHeight - innerHeight < 400; };
+(() => { const j = document.getElementById("jump"), sync = () => { const h = document.documentElement.scrollHeight - innerHeight; j.hidden = !document.body.classList.contains("staff") || h < 400;
+    j.querySelector("[data-j=top]").hidden = scrollY < 200; j.querySelector("[data-j=bot]").hidden = scrollY > h - 200; }; // show only the arrow that goes somewhere
   j.addEventListener("click", ev => { const b = ev.target.closest("[data-j]"); if (b) window.scrollTo({ top: b.dataset.j === "top" ? 0 : document.documentElement.scrollHeight, behavior: "smooth" }); });
   addEventListener("scroll", sync, { passive: true }); addEventListener("resize", sync); addEventListener("hashchange", () => setTimeout(sync, 50)); new MutationObserver(() => sync()).observe(document.getElementById("app"), { childList: true, subtree: true }); setTimeout(sync, 300); })();
 </script>
