@@ -637,6 +637,9 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .sc-lanes { flex-wrap: nowrap; }
 .sc-lanes button { flex: 0 0 auto; min-width: 104px; }
 .sc-next { margin-top: 4px; }
+.sc-syncst { margin: 6px 0 0; padding: 5px 10px; text-align: center; border-radius: var(--radius); font-size: .92rem; color: var(--muted); background: color-mix(in srgb, var(--ink) 5%, var(--surface)); }
+.sc-syncst.good { color: #1f6b40; background: #e8f5ec; } .sc-syncst.warn { color: #7a4a00; background: #fff4dc; } .sc-syncst.bad { color: #fff; background: #b3261e; } .sc-syncst.bad a { color: #fff; font-weight: 700; }
+.sheet-warn { background: #b3261e; color: #fff; font-size: .92rem; padding: 8px 0; } .sheet-warn a { color: #fff; font-weight: 700; text-decoration: underline; white-space: nowrap; }
 .sc-next .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
 /* Missing-score warning when leaving a lane pair (phone first: a sheet from the bottom) */
 .sc-warn { position: fixed; inset: 0; z-index: 200; background: rgba(10, 20, 26, .55); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
@@ -1380,6 +1383,7 @@ main:has(> .dash) + .site-foot{margin-top:0}
     </nav>
     <div class="staff-end"><a href="#home">Public site</a><button type="button" id="staff-lock">Lock</button></div>
   </div>
+  <div class="sheet-warn" id="sheet-warn" role="alert" hidden></div>
 </header>
 
 <main id="app"></main>
@@ -1645,10 +1649,16 @@ const SHEET = {
   // Staff saves go to the sheet too. Failures are kept and sent again on the next save or page load.
   QUEUE: "9tap-sheet-queue",
   send(body) {
-    if (!SHEET.key()) return Promise.resolve(false);
+    // A staff device that isn't connected yet keeps its saves and sends them once the staff key is entered (Greg, Nov 28).
+    // Bowler phones (not staff) never hold staff saves.
+    if (!SHEET.key()) { let staff = false; try { staff = !!STAFF.ok(); } catch (_) {} if (!staff) return Promise.resolve(false); }
     const q = SHEET.get(SHEET.QUEUE, []).filter(x => !(x.action === body.action && x.id && x.id === body.id)); q.push(body); SHEET.set(SHEET.QUEUE, q);
-    return SHEET.flush();
+    SHEET.warn(); return SHEET.flush();
   },
+  // Red line under the staff menu while this device isn't connected to the sheet: everything entered stays here until it is.
+  warn() { const w = document.getElementById("sheet-warn"); if (!w) return; const on = document.body.classList.contains("staff") && !SHEET.key(); w.hidden = !on; if (!on) return;
+    const n = SHEET.pending(); w.innerHTML = `<div class="wrap"><b>This device isn't connected to the Tour's sheet.</b> <span>What you enter here stays on this device${n ? ` (${n} save${n === 1 ? "" : "s"} waiting)` : ""} until it's connected.</span> <a href="#setup/su-sheet">Connect it on Setup →</a></div>`; },
+  sentAt: {},
   // One send at a time, oldest first, so saves reach the sheet in order and never twice.
   flush() { if (!SHEET._f) SHEET._f = SHEET._run().finally(() => { SHEET._f = null; }); return SHEET._f; },
   _run() {
@@ -1658,7 +1668,7 @@ const SHEET = {
       if (!j.ok) { SHEET.err = j.error || "Not saved"; if (/Staff key/.test(SHEET.err)) return false;
         // A busy sheet (another save holding it) is tried again on the next send, up to 5 times, instead of being dropped.
         const q2 = SHEET.get(SHEET.QUEUE, []); if (q2[0] && (q2[0].tries || 0) < 5) { q2[0].tries = (q2[0].tries || 0) + 1; SHEET.set(SHEET.QUEUE, q2); setTimeout(SHEET.flush, 4000); return false; } }
-      SHEET.set(SHEET.QUEUE, SHEET.get(SHEET.QUEUE, []).slice(1)); SHEET.status = "ok"; return SHEET._run();
+      SHEET.set(SHEET.QUEUE, SHEET.get(SHEET.QUEUE, []).slice(1)); SHEET.status = "ok"; if (j.ok && b.id) SHEET.sentAt[b.id] = Date.now(); return SHEET._run();
     }).catch(e => { SHEET.status = "offline"; SHEET.err = String(e && e.message || e); return false; });
   },
   check(k) { return fetch(SHEET.URL, { method: "POST", body: JSON.stringify({ action: "checkKey", key: k }) }).then(r => r.json()).then(j => !!(j && j.ok)).catch(() => null); },
@@ -1794,9 +1804,9 @@ const SHEET = {
         <p class="meta" id="su-sk-msg" role="status"></p>`}`;
     const go = $("#su-sk-go"), inp = $("#su-sk");
     if (go) { const connect = () => { const v = inp.value.trim(); if (!v) return; $("#su-sk-msg").textContent = "Checking…";
-        SHEET.check(v).then(ok => { if (ok) { SHEET.setKey(v); SHEET.flush().then(SHEET.drawBox); SHEET.drawBox(); } else $("#su-sk-msg").textContent = ok === false ? "That key isn't right." : "Can't reach the sheet. Try again in a minute."; }); };
+        SHEET.check(v).then(ok => { if (ok) { SHEET.setKey(v); SHEET.warn(); SHEET.flush().then(SHEET.drawBox); SHEET.drawBox(); } else $("#su-sk-msg").textContent = ok === false ? "That key isn't right." : "Can't reach the sheet. Try again in a minute."; }); };
       go.addEventListener("click", connect); inp.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); connect(); } }); }
-    const out = $("#su-sk-out"); if (out) out.addEventListener("click", () => { SHEET.setKey(""); SHEET.drawBox(); });
+    const out = $("#su-sk-out"); if (out) out.addEventListener("click", () => { SHEET.setKey(""); SHEET.warn(); SHEET.drawBox(); });
     const rt = $("#su-sk-retry"); if (rt) rt.addEventListener("click", () => SHEET.flush().then(SHEET.drawBox));
   }
 };
@@ -3677,6 +3687,15 @@ function wireScores() {
 
   const ci = () => { const live = roster.filter(b => b.checkedIn).length; $("#sc-checkin").innerHTML = `<span><b>${roster.length} bowlers</b> paid for the ${esc(e.squads[sq])} squad · ${pairs.length} lane pairs in use (lanes ${CFG.get(e).first}–${CFG.get(e).last})</span><button type="button" id="sc-sync">Refresh from check-in</button>`; $("#sc-sync").addEventListener("click", () => route()); };
   ci();
+  // Where this squad's scores are (Greg, Nov 28): saved to the sheet (and when), on the way, or kept on this device.
+  const syncSt = document.createElement("p"); syncSt.className = "sc-syncst"; syncSt.id = "sc-syncst"; syncSt.setAttribute("role", "status"); $(".sc-bar").appendChild(syncSt); // in the bar that stays on screen
+  const sid = "sc" + e.date + ":" + sq, syncDraw = () => { if (!document.body.contains(syncSt)) return clearInterval(SC._syncT);
+    const q = SHEET.get(SHEET.QUEUE, []).some(x => x.id === sid), at = SHEET.sentAt[sid], t = at && new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    const [cls, html] = !SHEET.key() ? ["bad", `<b>Not saved:</b> this device isn't connected. <a href="#setup/su-sheet">Connect</a>`]
+      : q && SHEET.status === "offline" ? ["warn", `<b>Can't reach the sheet.</b> Kept here; sends when it's back.`]
+      : q ? ["", "Saving to the sheet…"] : t ? ["good", `✓ Saved to the sheet at ${t}`] : ["", "Scores save to the sheet as you enter them."];
+    syncSt.className = "sc-syncst " + cls; if (syncSt.innerHTML !== html) syncSt.innerHTML = html; SHEET.warn(); };
+  clearInterval(SC._syncT); SC._syncT = setInterval(syncDraw, 1000); syncDraw();
   // Demo only (remove after the demo, with the Desk's sample check-ins): fill empty score boxes with made-up games near
   // each bowler's average, for one lane pair, one game or the whole squad. "Clear" removes only those made-up games.
   const nSample = () => Object.values(state.sample || {}).reduce((t, a) => t + a.length, 0);
@@ -4949,7 +4968,7 @@ function route() {
   if (staff && !STAFF.ok()) view = "pin";
   document.body.classList.toggle("staff", staff);
   document.body.classList.toggle("tv-mode", view === "tv");
-  $("#staff-head").hidden = !staff;
+  $("#staff-head").hidden = !staff; SHEET.warn();
   if (view === "scores" && SC.game === "board") SC.game = null;
   $("#app").innerHTML = view === "live" ? VIEWS.live(false) : VIEWS[view]();
   document.querySelectorAll(".staff-nav a").forEach(a => { if (a.getAttribute("href") === "#" + view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
@@ -4964,6 +4983,10 @@ function route() {
 }
 $("#menu-btn").addEventListener("click", () => { const o = $("#nav").classList.toggle("open"); $("#menu-btn").setAttribute("aria-expanded", String(o)); });
 window.addEventListener("hashchange", route);
+// "Connect it on Setup" links open the Tour tab, where the sheet box is.
+document.addEventListener("click", ev => { const a = ev.target.closest('a[href="#setup/su-sheet"]'); if (!a) return; ev.preventDefault(); SU.tab = "o"; try { localStorage.setItem("9tap-setup-tab", "o"); } catch (_) {}
+  if (location.hash === "#setup/su-sheet") route(); else location.hash = "#setup/su-sheet";
+  setTimeout(() => { const b = document.getElementById("su-sheet"); if (b) { const bar = document.querySelector(".su-main .sc-bar, .sc-bar"); scrollTo(0, b.getBoundingClientRect().top + scrollY - headH() - (bar ? bar.offsetHeight : 0) - 12); const k = document.getElementById("su-sk"); if (k) k.focus({ preventScroll: true }); } }, 60); });
 // /staff is the protected entry point (see staticwebapp.config.json); show the app at the site root.
 if (/^\/staff\/?$/.test(location.pathname)) history.replaceState(null, "", "/" + (location.hash || "#desk"));
 FIN.clean(); FIN.auto(); FIN.sync();
