@@ -638,6 +638,13 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .sc-lanes button { flex: 0 0 auto; min-width: 104px; }
 .sc-next { margin-top: 4px; }
 .sc-next .btn { width: 100%; min-height: 52px; font-size: 1.05rem; }
+/* Missing-score warning when leaving a lane pair (phone first: a sheet from the bottom) */
+.sc-warn { position: fixed; inset: 0; z-index: 200; background: rgba(10, 20, 26, .55); display: flex; align-items: flex-end; justify-content: center; padding: 12px; }
+.sc-warn-box { width: 100%; max-width: 480px; background: var(--surface); border-radius: 14px; border-top: 6px solid #b3261e; padding: 18px 18px 14px; box-shadow: 0 -8px 30px rgba(0,0,0,.25); }
+.sc-warn-box h3 { margin: 0 0 6px; color: #b3261e; font-size: 1.25rem; } .sc-warn-box p { margin: 0 0 8px; color: var(--muted); }
+.sc-warn-box ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 6px; } .sc-warn-box li { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
+.sc-warn-btns { display: grid; gap: 8px; } .sc-warn-btns .btn { width: 100%; min-height: 50px; font-size: 1.02rem; }
+@media (min-width: 761px) { .sc-warn { align-items: center; } }
 .sc-main { padding-block: 16px 40px; }
 .sc-checkin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: .85rem; color: var(--muted); margin-bottom: 14px; }
 .sc-checkin b { color: var(--ink); }
@@ -3599,7 +3606,7 @@ function wireScores() {
           <span class="sc-flag ${cls}"${msg ? "" : " hidden"}>${esc(msg)}</span>
         </div>`; }).join("")}
       </div>`).join("") + `<div class="sc-next">${nxt ? `<button type="button" class="btn btn-primary" data-goto="${nxt.p}">Next: Lanes ${nxt.lanes.join("–")} →</button>` : `<button type="button" class="btn btn-primary" data-goto="board">Last pair · See standings →</button>`}</div>`;
-    $(".sc-next button").addEventListener("click", ev => { const v = ev.currentTarget.dataset.goto; if (v === "board") SC.game = "board"; else SC.lanes = v; body(); toTop(); const f = $("#sc-body input"); if (f && v !== "board") f.focus({ preventScroll: true }); });
+    $(".sc-next button").addEventListener("click", ev => { const v = ev.currentTarget.dataset.goto; guard(() => { if (v === "board") SC.game = "board"; else SC.lanes = v; body(); toTop(); const f = $("#sc-body input"); if (f && v !== "board") f.focus({ preventScroll: true }); }); });
     const inputs = [...document.querySelectorAll("#sc-body input")];
     inputs.forEach((inp, i) => {
       const row = inp.closest(".sc-b"), b = roster.find(x => x.id === row.dataset.b);
@@ -3619,11 +3626,24 @@ function wireScores() {
     });
     counts();
   };
+  // Leaving a lane pair with someone's game still blank (Greg, Nov 28): say who, then go back or carry on.
+  // Only once the pair has been started (at least one score in for this game), so just looking around never asks.
+  const guard = go => { if (SC.game === "board") return go(); const g = SC.game, p = pairs.find(x => String(x.p) === String(SC.lanes)); if (!p) return go();
+    const miss = p.items.filter(b => !got(b, g)); if (!miss.length || miss.length === p.items.length) return go();
+    const old = $("#sc-warn"); if (old) old.remove();
+    const w = document.createElement("div"); w.className = "sc-warn"; w.id = "sc-warn";
+    w.innerHTML = `<div class="sc-warn-box" role="alertdialog" aria-modal="true" aria-labelledby="sc-warn-h"><h3 id="sc-warn-h">${miss.length === 1 ? "1 score missing" : `${miss.length} scores missing`} on lanes ${p.lanes.join("–")}</h3>
+      <p>Game ${g + 1} has no score yet for:</p><ul>${miss.map(b => `<li><span class="sc-lane">${b.lane}</span><b>${esc(b.name)}</b></li>`).join("")}</ul>
+      <div class="sc-warn-btns"><button type="button" class="btn btn-primary" data-w="back">Go back and enter ${miss.length === 1 ? "it" : "them"}</button><button type="button" class="btn btn-ghost" data-w="go">Continue anyway</button></div></div>`;
+    document.body.appendChild(w); w.querySelector("[data-w=back]").focus();
+    w.addEventListener("click", ev => { const k = (ev.target.closest("[data-w]") || {}).dataset; if (!k && ev.target !== w) return; w.remove();
+      if (k && k.w === "go") return go();
+      const f = $(`#sc-body .sc-b[data-b="${CSS.escape(miss[0].id)}"] input`); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } }); };
   const toTop = () => { const bar = $(".sc-bar"), y = $(".sc-main").getBoundingClientRect().top + scrollY - bar.offsetHeight - headH(); if (scrollY > y) scrollTo(0, y); };
   if (innerWidth < 760) setTimeout(() => scrollTo(0, $(".sc-head").getBoundingClientRect().top + scrollY - headH()), 0);
   $("#sc-squads").addEventListener("click", ev => { const b = ev.target.closest("[data-squad]"); if (!b) return; SC.squad = +b.dataset.squad; SC.game = null; SC.lanes = null; route(); });
-  $("#sc-games").addEventListener("click", ev => { const b = ev.target.closest("[data-game]"); if (!b) return; SC.game = b.dataset.game === "board" ? "board" : +b.dataset.game; SC.lanes = null; body(); toTop(); });
-  $("#sc-lanes").addEventListener("click", ev => { const b = ev.target.closest("[data-lanes]"); if (!b) return; SC.lanes = b.dataset.lanes; body(); toTop(); });
+  $("#sc-games").addEventListener("click", ev => { const b = ev.target.closest("[data-game]"); if (!b) return; if (String(SC.game) === b.dataset.game) return; guard(() => { SC.game = b.dataset.game === "board" ? "board" : +b.dataset.game; SC.lanes = null; body(); toTop(); }); });
+  $("#sc-lanes").addEventListener("click", ev => { const b = ev.target.closest("[data-lanes]"); if (!b || String(SC.lanes) === b.dataset.lanes) return; guard(() => { SC.lanes = b.dataset.lanes; body(); toTop(); }); });
 
   const ci = () => { const live = roster.filter(b => b.checkedIn).length; $("#sc-checkin").innerHTML = `<span><b>${roster.length} bowlers</b> paid for the ${esc(e.squads[sq])} squad · ${pairs.length} lane pairs in use (lanes ${CFG.get(e).first}–${CFG.get(e).last})</span><button type="button" id="sc-sync">Refresh from check-in</button>`; $("#sc-sync").addEventListener("click", () => route()); };
   ci();
