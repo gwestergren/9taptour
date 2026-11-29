@@ -618,6 +618,8 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .sc-seg { display: flex; flex: 1; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .sc-seg::-webkit-scrollbar { display: none; }
 .sc-seg button { flex: 1 0 auto; min-height: 44px; padding: 6px 12px; font: 700 .95rem/1.1 var(--font-body); border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; white-space: nowrap; }
+.sc-seg button small:empty { display: none; }
+#sc-games button[data-game="board"] { display: flex; align-items: center; justify-content: center; } /* Standings lines up with the Game tabs (Greg, Nov 28) */
 .sc-seg button small { display: block; font: 500 .7rem/1.2 var(--font-num); color: var(--muted); margin-top: 2px; }
 .sc-seg button[aria-pressed="true"] { background: var(--deep); border-color: var(--deep); color: var(--on-deep); }
 .sc-seg button[aria-pressed="true"] small { color: var(--maple); }
@@ -727,6 +729,9 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .dk-setup dd { margin: 0; font-weight: 600; }
 .dk-setup ul { margin: 4px 0 10px; padding-left: 20px; color: #7a1a14; }
 .dk-setup .dk-set-act { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.set-links { margin-left: auto; display: flex; gap: 20px; align-items: center; } /* bottom right of the setup card (Greg, Nov 28) */
+.set-link { background: none; border: 0; padding: 4px 0; font: 600 .92rem var(--font-body); color: var(--accent); cursor: pointer; text-decoration: none; }
+.set-link:hover { text-decoration: underline; }
 .dk-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border: 2px solid #0f2f3a; background: #eef3f4; margin-bottom: 14px; }
 .dk-locked b { display: block; font-size: 1.05rem; } .dk-locked span { color: var(--muted); font-size: .9rem; }
 .dk-row.locked { opacity: .72; } .dk-row.locked .dk-del { visibility: hidden; }
@@ -741,6 +746,11 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .jump button { min-width: 92px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #c7362b; color: #fff; font: inherit; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.25); cursor: pointer; }
 .jump button:hover { filter: brightness(1.08); }
 @media print { .jump { display: none !important; } }
+/* Staff pages: small round arrows that cover less of the page (Greg, Nov 28) */
+body.staff .jump { right: 10px; bottom: 10px; gap: 6px; }
+body.staff .jump button { min-width: 40px; width: 40px; min-height: 40px; padding: 0; font-size: 1.1rem; opacity: .75; }
+body.staff .jump button:hover, body.staff .jump button:focus-visible { opacity: 1; }
+body.staff .jump button span { display: none; }
 .dk-who small.dk-grpline { color: #0f2f3a; font-weight: 700; }
 .dk-who b { font-size: 1.05rem; }
 .dk-who small { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
@@ -941,6 +951,7 @@ input[type="radio"], input[type="checkbox"] { width: auto; padding: 0; accent-co
 .su-confirm.green { border: 2px solid #2e7d4f; background: #e8f5ec; }
 .su-confirm ul { margin: 6px 0 12px; padding-left: 20px; color: #7a1a14; }
 .su-confirm p { margin: 0 0 10px; }
+.su-confirm .set-links { justify-content: flex-end; }
 .su-save.ok { border-color: var(--good); color: var(--good); }
 .su-btns .btn { min-height: 48px; flex: 1 1 0; max-width: 220px; }
 .su-msg { flex: 1 0 100%; order: -1; padding: 10px 12px; border-radius: var(--radius); font-size: .92rem; background: color-mix(in srgb, var(--good) 14%, transparent); border: 1px solid color-mix(in srgb, var(--good) 40%, transparent); }
@@ -975,6 +986,22 @@ body.tv-mode { background: #0b1f26; }
 .dt-prog label { margin-right: 10px; display: inline-flex; gap: 4px; align-items: center; }
 .dt-wait { color: #b3261e; font-weight: 700; font-size: .8rem; }
 .dt-none { text-align: center; padding: 20px !important; color: var(--muted); }
+/* Check-ins table (Greg, Nov 28: fits a laptop or tablet) */
+.dt-grid col.c-sq { width: 112px; } .dt-grid col.c-avg { width: 76px; } .dt-grid col.c-box { width: 64px; } .dt-grid col.c-lane { width: 84px; }
+.dt-grid col.c-prog { width: 118px; } .dt-grid col.c-with { width: 200px; } .dt-grid col.c-del { width: 44px; }
+.dt-grid:has(col.c-sq) { table-layout: fixed; min-width: 900px; }
+.dt-grid:has(col.c-sq) td { white-space: normal; padding: 6px 8px; }
+.dt-grid:has(col.c-sq) th { padding: 10px 8px; }
+.dt-grid:has(col.c-sq) input:not([type=checkbox]), .dt-grid:has(col.c-sq) select { min-width: 0; }
+.dt-grid .dt-c { text-align: center; } .dt-grid th small { display: block; font-size: .7rem; text-transform: none; letter-spacing: 0; }
+.dt-who b { display: block; line-height: 1.25; } .dt-who small { margin-top: 2px; } .dt-tags { color: #8a5a12 !important; font-weight: 600; }
+.dt-grid tr.dt-grp td { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); padding: 8px 10px; font-size: .85rem; border-top: 2px solid var(--line); }
+.dt-grid .dt-with { display: grid; gap: 4px; } .dt-grid .dt-with input { min-height: 32px; }
+.dt-grid .dt-prog label { margin-right: 8px; }
+@media (max-width: 900px) { .dt-grid:has(col.c-sq) { min-width: 0; } .dt-grid col.c-sq { width: 104px; } .dt-grid col.c-avg { width: 70px; } .dt-grid col.c-box { width: 56px; }
+  .dt-grid col.c-lane { width: 70px; } .dt-grid col.c-prog { width: 70px; } .dt-grid col.c-with { width: 140px; } .dt-grid col.c-del { width: 34px; }
+  .dt-grid:has(col.c-sq) th { white-space: normal; letter-spacing: .02em; font-size: .66rem; } .dt-grid:has(col.c-sq) input.dt-n, .dt-grid:has(col.c-sq) select { padding-inline: 5px; }
+  .dt-grid:has(col.c-sq) td, .dt-grid:has(col.c-sq) th { padding-inline: 5px; } .dt-grid .dt-prog label { display: flex; margin: 0 0 4px; } }
 .bw-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
 .bw-top input { flex: 1 1 260px; min-height: 48px; }
 .bw-top .btn { min-height: 48px; }
@@ -1930,7 +1957,7 @@ const VIEWS = {
     </div></section>
     <div class="sc-bar"><div class="wrap">
       <div class="sc-row"><span class="sc-lbl">Squad</span><div class="sc-seg" id="sc-squads">${e.squads.map((s, i) => `<button type="button" data-squad="${i}" aria-pressed="${i === sq}">${esc(s)}</button>`).join("")}</div></div>
-      <div class="sc-row"><span class="sc-lbl">Game</span><div class="sc-seg" id="sc-games">${Array.from({ length: ng }, (_, g) => `<button type="button" data-game="${g}"><span class="sc-long">Game </span><span class="sc-short">G</span>${g + 1}<small></small></button>`).join("")}<button type="button" data-game="board">Standings<small>&nbsp;</small></button></div></div>
+      <div class="sc-row"><span class="sc-lbl">Game</span><div class="sc-seg" id="sc-games">${Array.from({ length: ng }, (_, g) => `<button type="button" data-game="${g}"><span class="sc-long">Game </span><span class="sc-short">G</span>${g + 1}<small></small></button>`).join("")}<button type="button" data-game="board">Standings<small></small></button></div></div>
       <div class="sc-row" id="sc-lane-row"><span class="sc-lbl">Lanes</span><div class="sc-seg sc-lanes" id="sc-lanes"></div></div>
     </div></div>
     <section class="wrap sc-main">
@@ -2183,7 +2210,7 @@ const VIEWS = {
       </div>
       <div id="dk-msg" class="toast" hidden></div>
       <div id="dk-body"></div>
-      <p class="foot-note">A bowler gets a lane automatically when you tick <b>Paid</b> (never before), following the <a class="link-more" href="#setup">tournament setup</a> (start lane, direction and bowlers per lane), next to a friend when they name one. Change a lane here, or use <b>Bowl with</b> to put friends on the same pair. Every change shows up on the rovers' score entry. Everything you change here saves to the Google Sheet by itself, so there is no need to edit the sheet directly.</p>
+
     </section>`;
   },
 
@@ -4064,7 +4091,7 @@ function wireSetup() {
     const when = c.confirmedAt ? new Date(c.confirmedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
     const other = ["v", "o"].filter(k => dirty[k]).map(k => NAMES[k]);
     card.className = "panel su-card su-wide su-confirm " + (ok ? "green" : pr.length ? "red" : "amber");
-    box.innerHTML = `${ok ? `<p><b>✓ Setup confirmed</b>${when ? ` (${esc(when)})` : ""}. The Desk can open check-in. Changing the tournament, its venue's lanes or the Tour settings means confirming again.</p><button type="button" class="ck-back" id="su-unok">Reset confirmation</button>`
+    box.innerHTML = `${ok ? `<p><b>✓ Setup confirmed</b>${when ? ` (${esc(when)})` : ""}. The Desk can open check-in. Changing the tournament, its venue's lanes or the Tour settings means confirming again.</p><div class="set-links"><button type="button" class="set-link" id="su-unok">Reset confirmation</button></div>`
       : pr.length ? `<p><b>Not ready.</b> Fix these, then confirm. The Desk can't open check-in until you do.</p><ul>${pr.map(t => { const m = /\((Tour|Venues|Tournaments) tab\)$/.exec(t); return `<li>${esc(t.replace(/ \(\w+ tab\)$/, ""))}${m ? ` · <button type="button" class="ck-back" data-go="${{ Tour: "o", Venues: "v", Tournaments: "t" }[m[1]]}">${m[1]} tab →</button>` : ""}</li>`; }).join("")}</ul>`
       : `<p>When this is right, confirm it. The Desk can't open check-in until you do.</p>`}
       ${other.length ? `<p class="meta">Unsaved changes on the ${other.join(" and ")} tab${other.length > 1 ? "s" : ""} don't count until you save them.</p>` : ""}
@@ -4244,7 +4271,7 @@ function wireDesk() {
       <div><dt>Games</dt><dd>${c.games} bowled, ${c.count < c.games ? `best ${c.count} count` : "all count"}</dd></div>
       <div><dt>Entry fee</dt><dd>${fee(c.fee)}</dd></div>${sq.length > 1 ? `<div><dt>Re-entry fee</dt><dd>${fee(c.fee2)}</dd></div>` : ""}</dl>
       ${pr.length ? `<p><b>Fix these on Setup first:</b></p><ul>${pr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-      <div class="dk-set-act">${ok ? `<span>Confirmed${when ? ` ${esc(when)}` : ""}. Changing the setup means confirming again.</span><button type="button" class="ck-back" id="dk-set-un">Reset confirmation</button>` : pr.length ? "" : `<button type="button" class="btn btn-primary" id="dk-set-ok">Setup is correct · Confirm</button>`}<a class="link-more" href="#setup">Change setup →</a></div>`;
+      <div class="dk-set-act">${ok ? `<span>Confirmed${when ? ` ${esc(when)}` : ""}. Changing the setup means confirming again.</span>` : pr.length ? "" : `<button type="button" class="btn btn-primary" id="dk-set-ok">Setup is correct · Confirm</button>`}<span class="set-links">${ok ? `<button type="button" class="set-link" id="dk-set-un">Reset confirmation</button>` : ""}<a class="set-link" href="#setup">Change setup →</a></span></div>`;
     const u = $("#dk-set-un"); if (u) u.addEventListener("click", () => { const c2 = CFG.get(e); delete c2.confirmedSig; delete c2.confirmedAt; CFG.put(e, c2); route(); });
     const b = $("#dk-set-ok"); if (b) b.addEventListener("click", () => { const c2 = CFG.get(e); c2.confirmedSig = CFG.sig(c2); c2.confirmedAt = new Date().toISOString(); c2.saved = true; CFG.put(e, c2); route(); }); };
   setupBox();
@@ -4509,20 +4536,22 @@ function wireData(mode) {
       const L = CK.list(e), cf = CFG.get(e), rs = L.map((r, i) => ({ r, i })).filter(({ r }) => hit(`${r.first} ${r.last} ${r.member}`)).sort((a, b) => a.r.squad - b.r.squad || (a.r.lane || 99) - (b.r.lane || 99) || a.r.at - b.r.at);
       const cl = e.squads.filter((_, k) => CK.locked(e, k)).map(CFG.normT);
       $("#dt-info").textContent = `${longDate(e.date)} · ${e.center} · ${L.length} check-in${L.length === 1 ? "" : "s"}, ${L.filter(r => !r.paid).length} not paid${cl.length ? ` · 🔒 ${cl.join(", ")} squad${cl.length > 1 ? "s" : ""} closed (reopen on the Desk to edit)` : ""}`;
-      $("#dt-grid").innerHTML = `<thead><tr><th>Squad</th><th>Member #</th><th>Bowler</th><th>Avg</th><th>Paid</th><th>Lane</th><th>Jackpot $4</th><th>Progressive</th><th>Bowl with</th><th>Checked in</th><th></th></tr></thead><tbody>${rs.map(({ r, i }) => `
+      // Laid out to fit a laptop or tablet (Greg, Nov 28): rows grouped by squad; member #, check-in time and tags sit under the name; Bowl with stacks.
+      const tm = r => r.at ? new Date(r.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+      const grp = k => { const g = L.filter(r => r.squad === k), u = g.filter(r => !r.paid).length; return `<tr class="dt-grp"><td colspan="9">${CK.locked(e, k) ? "🔒 " : ""}<b>${v(CFG.normT(e.squads[k]))} squad</b> · ${g.length} check-in${g.length === 1 ? "" : "s"}${u ? ` · <span class="dt-wait">${u} not paid</span>` : ""}</td></tr>`; };
+      $("#dt-grid").innerHTML = `<colgroup><col class="c-sq"><col class="c-who"><col class="c-avg"><col class="c-box"><col class="c-lane"><col class="c-box"><col class="c-prog"><col class="c-with"><col class="c-del"></colgroup>
+        <thead><tr><th>Squad</th><th>Bowler</th><th>Avg</th><th class="dt-c">Paid</th><th>Lane</th><th class="dt-c">Jackpot<small>$4</small></th><th>Progres&shy;sive</th><th>Bowl with</th><th></th></tr></thead><tbody>${rs.map(({ r, i }, n) => `${n === 0 || rs[n - 1].r.squad !== r.squad ? grp(r.squad) : ""}
         <tr data-i="${i}" class="${CK.locked(e, r.squad) ? "locked" : r.paid ? "" : "unpaid"}">
-          <td><select data-f="squad">${e.squads.map((t, k) => `<option value="${k}" ${k === r.squad ? "selected" : ""}>${v(CFG.normT(t))}</option>`).join("")}</select></td>
-          <td class="num">${v(r.member)}</td>
-          <td><b>${v(r.first)} ${v(r.last)}</b>${r.isNew ? "<small>New member</small>" : ""}${r.sample ? "<small>Sample</small>" : ""}</td>
-          <td><input data-f="avg" type="number" inputmode="numeric" value="${r.avg || ""}" class="dt-n"></td>
-          <td><input data-f="paid" type="checkbox" ${r.paid ? "checked" : ""}></td>
-          <td>${r.paid ? `<select data-f="lane">${r.lane && CFG.down(cf).includes(r.lane) ? `<option value="${r.lane}" selected>${r.lane} (down)</option>` : ""}${CFG.order(cf).map(n => `<option value="${n}" ${n === r.lane ? "selected" : ""}>${n}</option>`).join("")}</select>` : `<span class="dt-wait">After paid</span>`}</td>
-          <td><input data-f="jackpot" type="checkbox" ${r.jackpot ? "checked" : ""}></td>
+          <td><select data-f="squad" aria-label="Squad">${e.squads.map((t, k) => `<option value="${k}" ${k === r.squad ? "selected" : ""}>${v(CFG.normT(t))}</option>`).join("")}</select></td>
+          <td class="dt-who"><b>${v(r.first)} ${v(r.last)}</b><small>${SHEET.num(r.member) ? "#" + v(r.member) : "No member # yet"}${tm(r) ? ` · in at ${tm(r)}` : ""}</small>${r.isNew || r.sample ? `<small class="dt-tags">${[r.isNew ? "New member" : "", r.sample ? "Sample" : ""].filter(Boolean).join(" · ")}</small>` : ""}</td>
+          <td><input data-f="avg" type="number" inputmode="numeric" value="${r.avg || ""}" class="dt-n" aria-label="Average"></td>
+          <td class="dt-c"><input data-f="paid" type="checkbox" ${r.paid ? "checked" : ""} aria-label="Paid"></td>
+          <td>${r.paid ? `<select data-f="lane" aria-label="Lane">${r.lane && CFG.down(cf).includes(r.lane) ? `<option value="${r.lane}" selected>${r.lane} (down)</option>` : ""}${CFG.order(cf).map(n => `<option value="${n}" ${n === r.lane ? "selected" : ""}>${n}</option>`).join("")}</select>` : `<span class="dt-wait">After paid</span>`}</td>
+          <td class="dt-c"><input data-f="jackpot" type="checkbox" ${r.jackpot ? "checked" : ""} aria-label="9-Tap Jackpot"></td>
           <td class="dt-prog">${[10, 20].map(p => `<label><input data-f="prog" data-v="${p}" type="checkbox" ${r.prog === p ? "checked" : ""} ${(r.isNew ? 10 : 20) !== p ? "disabled" : ""}> $${p}</label>`).join("")}</td>
-          <td class="dt-with">${Array.from({ length: Math.max(CK.withMax(e), CK.friends(r.friend).length) }, (_, k) => `<input data-f="friend" data-i="${k}" list="dt-names" value="${v(CK.friends(r.friend)[k] || "")}" placeholder="${k ? "Another (optional)" : "Anyone"}">`).join("")}</td>
-          <td class="num">${r.at ? new Date(r.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : ""}</td>
+          <td><div class="dt-with">${Array.from({ length: Math.max(CK.withMax(e), CK.friends(r.friend).length) }, (_, k) => `<input data-f="friend" data-i="${k}" list="dt-names" value="${v(CK.friends(r.friend)[k] || "")}" placeholder="${k ? "Another (optional)" : "Anyone"}" aria-label="Bowl with ${k + 1}">`).join("")}</div></td>
           <td>${CK.locked(e, r.squad) ? `<span title="Squad closed: reopen it on the Desk to edit">🔒</span>` : `<button type="button" class="dk-del" data-del title="Remove this check-in" aria-label="Remove">✕</button>`}</td>
-        </tr>`).join("") || `<tr><td colspan="11" class="dt-none">No check-ins${q ? " match" : " yet for this tournament"}.</td></tr>`}</tbody>`;
+        </tr>`).join("") || `<tr><td colspan="9" class="dt-none">No check-ins${q ? " match" : " yet for this tournament"}.</td></tr>`}</tbody>`;
       $("#dt-grid").querySelectorAll("tr.locked").forEach(tr => tr.querySelectorAll("input, select").forEach(x => x.disabled = true));
       return;
     }
@@ -4838,7 +4867,7 @@ SHEET.refreshHist().then(ch => { const v = (location.hash || "#home").slice(1).s
 SHEET.flush(); SHEET.refresh().then(changed => { SHEET.startDay(); POTS.load(); const v = (location.hash || "#home").slice(1).split("/")[0];
   if (changed && !STAFF.views.includes(v)) route(); const b = document.getElementById("su-sheet"); if (b && SHEET.drawBox) SHEET.drawBox(); });
 </script>
-<div class="jump" id="jump" hidden><button type="button" data-j="top" aria-label="Back to top">↑ Top</button><button type="button" data-j="bot" aria-label="Jump to bottom">↓ Bottom</button></div>
+<div class="jump" id="jump" hidden><button type="button" data-j="top" aria-label="Back to top" title="Back to top">↑<span> Top</span></button><button type="button" data-j="bot" aria-label="Jump to bottom" title="Jump to bottom">↓<span> Bottom</span></button></div>
 <script>
 // Staff pages: floating Top / Bottom buttons once the page is long enough to scroll.
 (() => { const j = document.getElementById("jump"), sync = () => { j.hidden = !document.body.classList.contains("staff") || document.documentElement.scrollHeight - innerHeight < 400; };
