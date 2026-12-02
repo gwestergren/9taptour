@@ -366,6 +366,27 @@ function archiveSeason(year) {
   const msg = 'Archived ' + year + ': ' + rows['Check-ins'].length + ' check-ins and ' + rows['Scores'].length + ' score rows moved to "9 Tap Tour Data ' + year + '" (' + arc.getUrl() + ').';
   Logger.log(msg); return msg;
 }
+// Automatic yearly archive (Greg, Dec 2): a timer runs archiveYearly on the 15th of every month. It archives last season the first
+// time it can (normally Jan 15) and does nothing once that season is archived. If a day still needs Finalize, nothing moves and the
+// sheet owner gets an email listing what to fix; the next month's run tries again.
+function archiveYearly() {
+  const y = String(+today().slice(0, 4) - 1);
+  if (readTab('Settings').some(x => x['Setting'] === 'Archive ' + y)) return;
+  const has = ['Check-ins', 'Scores'].some(t => readTab(t).some(r => isoV(r['Date']).slice(0, 4) === y));
+  if (!has) return;
+  try { archiveSeason(y); }
+  catch (e) {
+    const to = Session.getEffectiveUser().getEmail();
+    if (to) MailApp.sendEmail(to, '9 Tap Tour: the ' + y + ' season was not archived yet', 'The automatic yearly archive did not run: ' + e.message +
+      '\n\nFix that in the website (for example Finalize the day), and it will try again on the 15th of next month. Or run it now from the sheet: 9 Tap Tour > Archive a season.');
+  }
+}
+function fixArchiveTimer() { // never counts as a failed fix: a timer that can't be made now is made on the next runFixes from the editor
+  try {
+    if (ScriptApp.getProjectTriggers().some(t => t.getHandlerFunction() === 'archiveYearly')) return;
+    ScriptApp.newTrigger('archiveYearly').timeBased().onMonthDay(15).atHour(3).create();
+  } catch (e) { console.error('fixArchiveTimer: ' + e); }
+}
 // Sheet menu: 9 Tap Tour > Archive a season
 function onOpen() { SpreadsheetApp.getUi().createMenu('9 Tap Tour').addItem('Archive a season...', 'archiveSeasonPrompt').addToUi(); }
 function archiveSeasonPrompt() {
@@ -431,7 +452,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-12-02c';
+const FIX_VER = 'fix-2026-12-02d';
 function runFixes() {
   let lock = null;
   try {
@@ -439,7 +460,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixPayouts2, fixPayouts3, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixLuckyStrike, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixPayouts2, fixPayouts3, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixLuckyStrike, fixReadme, fixArchiveTimer].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -1158,13 +1179,13 @@ const README = [
   ['Scores', 'Filled by the website as rovers enter scores. Every game is kept after Finalize; Results holds only the totals. A finished season moves to its archive file (see Archive).', 'Scores, Standings, TV (reads only this tab).'],
   ['Settings', 'Tour-wide values: entry fees, check-in minutes, handicap formula, dues, website, demo mode.', 'Setup > Tour, every handicap.'],
   ['Averages log', 'One row per bowler per finalized day: the games and scratch pins that day added to their Tour games and Tour pins on Members. Reopen takes a day back out; finalizing again replaces it, so no day counts twice.', 'None (a record). Members > Average is Tour pins / Tour games, rounded down, once a bowler has the Settings value "Averages: minimum games" (3 if blank).'],
-  ['Archive', 'Once a season is over, 9 Tap Tour > Archive a season (sheet menu) moves that year\'s Check-ins and Scores to their own file, "9 Tap Tour Data <year>", in the same folder, and adds "Archive <year>" (the file id) to Settings. Everything else stays here. A file holds 10 million cells; the Tour adds about 350,000 a season, so this is about speed, not running out.', 'Desk, Scores and Standings read an archived day from its file automatically; it can\'t be changed. Averages don\'t need old scores (Tour games / Tour pins on Members).'],
+  ['Archive', 'Each January (a timer on the 15th of every month) last season\'s Check-ins and Scores move by themselves; 9 Tap Tour > Archive a season (sheet menu) does it by hand. It moves that year\'s Check-ins and Scores to their own file, "9 Tap Tour Data <year>", in the same folder, and adds "Archive <year>" (the file id) to Settings. Everything else stays here. A file holds 10 million cells; the Tour adds about 350,000 a season, so this is about speed, not running out.', 'Desk, Scores and Standings read an archived day from its file automatically; it can\'t be changed. Averages don\'t need old scores (Tour games / Tour pins on Members).'],
   ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Dec 2, 2026.', '']
 ];
 function fixReadme() {
-  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme5')) return;
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme6')) return;
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
   s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); styleHeader(s);
-  P.setProperty('readme5', '1');
+  P.setProperty('readme6', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }

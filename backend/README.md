@@ -61,11 +61,15 @@ Averages are worked out after every event (Mark's notes), from Tour games only.
 A Google Sheet file holds 10 million cells. Check-ins and Scores grow fastest (about 350,000 cells a season), so the file would
 fill up in roughly 25 years. To keep it small, each finished season's Check-ins and Scores rows move to their own file.
 
-**How to archive a season** (once a year, after the last event is finalized):
+**It runs by itself.** A timer (made by runFixes) runs on the 15th of every month at about 3 AM. The first time a new year starts
+(normally Jan 15) it archives last season, and after that it does nothing until the next year. If a day from last season still needs
+Finalize, nothing moves and you get an email listing it; the next month's run tries again.
+
+**To archive by hand** (for example right after fixing what the email said):
 
 1. Open the sheet. A **9 Tap Tour** menu appears next to Help (reload the sheet once after installing this version).
 2. **9 Tap Tour → Archive a season...**, type the year (last year is suggested), **OK**.
-3. The first time, Google asks you to allow the script to create files in your Drive. Allow it.
+3. Google asked for Drive, Sheets, email and timer access when this version was installed; that's what lets it create the archive file, email you, and run every month.
 
 **What it does:**
 
