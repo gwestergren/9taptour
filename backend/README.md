@@ -61,8 +61,8 @@ Averages are worked out after every event (Mark's notes), from Tour games only.
 A Google Sheet file holds 10 million cells. Check-ins and Scores grow fastest (about 350,000 cells a season), so the file would
 fill up in roughly 25 years. To keep it small, each finished season's Check-ins and Scores rows move to their own file.
 
-**It runs by itself.** A timer (made by runFixes) runs on the 15th of every month at about 3 AM. The first time a new year starts
-(normally Jan 15) it archives last season, and after that it does nothing until the next year. If a day from last season still needs
+**It runs by itself each January.** Google timers can't be set to once a year, so a timer (made by runFixes) checks on the 15th of
+each month at about 3 AM. The first check of a new year (normally Jan 15) archives last season; the other checks see it's done and stop. If a day from last season still needs
 Finalize, nothing moves and you get an email listing it; the next month's run tries again.
 
 **To archive by hand** (for example right after fixing what the email said):

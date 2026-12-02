@@ -452,7 +452,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-12-02d';
+const FIX_VER = 'fix-2026-12-02e';
 function runFixes() {
   let lock = null;
   try {
@@ -1179,13 +1179,13 @@ const README = [
   ['Scores', 'Filled by the website as rovers enter scores. Every game is kept after Finalize; Results holds only the totals. A finished season moves to its archive file (see Archive).', 'Scores, Standings, TV (reads only this tab).'],
   ['Settings', 'Tour-wide values: entry fees, check-in minutes, handicap formula, dues, website, demo mode.', 'Setup > Tour, every handicap.'],
   ['Averages log', 'One row per bowler per finalized day: the games and scratch pins that day added to their Tour games and Tour pins on Members. Reopen takes a day back out; finalizing again replaces it, so no day counts twice.', 'None (a record). Members > Average is Tour pins / Tour games, rounded down, once a bowler has the Settings value "Averages: minimum games" (3 if blank).'],
-  ['Archive', 'Each January (a timer on the 15th of every month) last season\'s Check-ins and Scores move by themselves; 9 Tap Tour > Archive a season (sheet menu) does it by hand. It moves that year\'s Check-ins and Scores to their own file, "9 Tap Tour Data <year>", in the same folder, and adds "Archive <year>" (the file id) to Settings. Everything else stays here. A file holds 10 million cells; the Tour adds about 350,000 a season, so this is about speed, not running out.', 'Desk, Scores and Standings read an archived day from its file automatically; it can\'t be changed. Averages don\'t need old scores (Tour games / Tour pins on Members).'],
+  ['Archive', 'Each January, last season\'s Check-ins and Scores move by themselves (checked on the 15th of each month; it only acts once a year, and emails you if a day still needs Finalize). 9 Tap Tour > Archive a season (sheet menu) does it by hand. It moves that year\'s Check-ins and Scores to their own file, "9 Tap Tour Data <year>", in the same folder, and adds "Archive <year>" (the file id) to Settings. Everything else stays here. A file holds 10 million cells; the Tour adds about 350,000 a season, so this is about speed, not running out.', 'Desk, Scores and Standings read an archived day from its file automatically; it can\'t be changed. Averages don\'t need old scores (Tour games / Tour pins on Members).'],
   ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Dec 2, 2026.', '']
 ];
 function fixReadme() {
-  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme6')) return;
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme7')) return;
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
   s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); styleHeader(s);
-  P.setProperty('readme6', '1');
+  P.setProperty('readme7', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }
