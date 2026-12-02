@@ -35,10 +35,47 @@ After an update, pick **runFixes** in the function list and click **Run** once. 
 Every value has one home, and each website page reads the tab that holds it. The **Read me** tab in the sheet has the full list.
 Schedule = dates, centers, squad times. Tournaments = what happened that day (check-in open, closed squads, lanes out of service, entries, total paid, cut).
 Results = places (1st place is the winner). Venues = lanes and format. Settings = fees, check-in minutes, handicap formula.
-Members = bowlers (Hdcp is always worked out from Average). Pots, BOTY, Recaps, Jackpot Winners as named. Check-ins and Scores are filled on tournament day.
+Members = bowlers (Hdcp is always worked out from Average). Pots, BOTY, Recaps, Jackpot Winners as named. Check-ins and Scores are filled on tournament day and are kept (Finalize never wipes them; Greg, Nov 28 and Dec 2).
 
 ## What it allows
 
 - Anyone can read the public tabs. Phone and Email columns are never sent out.
 - Anyone can add a check-in (bowlers check in from their phones).
 - Everything else needs the staff key. If it ever leaks, run **newStaffKey** once and the old key stops working.
+
+## Running averages (Dec 2, 2026)
+
+Averages are worked out after every event (Mark's notes), from Tour games only.
+
+- **Finalize day** adds each bowler's games and scratch pins from that day's Scores to two Members columns, **Tour games** and **Tour pins**.
+  Sample (demo) games never count.
+- **Average** = Tour pins / Tour games, rounded down, once a bowler has at least the Settings value **Averages: minimum games**
+  (3 if blank, one tournament). Until then the average already on file stays. **Hdcp** follows the Average as always.
+- The **Averages log** tab keeps one row per bowler per finalized day (games and pins added). **Reopen** takes that day back out;
+  finalizing again replaces it, so a day never counts twice.
+- Because the running totals live on Members, old Scores are never needed to work out an average, so they can be archived.
+- When the old site's averages are imported, put each bowler's past games and pins in Tour games / Tour pins so new events add on top.
+
+## Season archive (Dec 2, 2026)
+
+A Google Sheet file holds 10 million cells. Check-ins and Scores grow fastest (about 350,000 cells a season), so the file would
+fill up in roughly 25 years. To keep it small, each finished season's Check-ins and Scores rows move to their own file.
+
+**How to archive a season** (once a year, after the last event is finalized):
+
+1. Open the sheet. A **9 Tap Tour** menu appears next to Help (reload the sheet once after installing this version).
+2. **9 Tap Tour → Archive a season...**, type the year (last year is suggested), **OK**.
+3. The first time, Google asks you to allow the script to create files in your Drive. Allow it.
+
+**What it does:**
+
+- Makes a new file **9 Tap Tour Data <year>** in the same Drive folder, with that year's Check-ins and Scores rows.
+- Checks the copy has every row, then adds a Settings row **Archive <year>** with the new file's id, then removes those rows here.
+  If the check fails nothing is removed.
+- Refuses the current season, a season already archived, and any day that has scores but no Results yet (finalize it first).
+- Results, Members, Jackpot Winners, BOTY, Pots, Recaps, Schedule, Tournaments and Venues stay in this file. The public pages read only those,
+  so nothing on the website changes.
+
+**How the website reads it:** when a page asks for Check-ins or Scores of a date whose year has an **Archive <year>** row in Settings,
+the script reads that file instead. Nothing to set up on the site. Archived days are read-only: check-ins, scores, Finalize and Reopen
+for them are refused. Don't rename the Settings row or delete the archive file; moving or renaming the file is fine.

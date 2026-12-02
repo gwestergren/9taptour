@@ -58,7 +58,8 @@ function doGet(e) {
     const want = (p.tabs ? String(p.tabs).split(',') : PUBLIC_TABS).map(s => s.trim()).filter(t => PUBLIC_TABS.indexOf(t) >= 0);
     const data = {};
     want.forEach(t => {
-      let rows = readTab(t);
+      const arc = p.date && (t === 'Check-ins' || t === 'Scores') ? archiveFile(p.date) : null; // an archived season is read from its own file
+      let rows = readTab(t, arc);
       if (p.date && (t === 'Check-ins' || t === 'Scores' || t === 'Results')) rows = rows.filter(r => r['Date'] === p.date);
       if (p.since && (t === 'Tournaments' || t === 'Schedule')) rows = rows.filter(r => r['Date'] >= p.since);
       if (t === 'Members') rows.forEach(r => Object.keys(MEM_ALIAS).forEach(k => { if (MEM_ALIAS[k] in r) r[k] = r[MEM_ALIAS[k]]; })); // the site still reads Average / Handicap override
@@ -80,6 +81,8 @@ function doPost(e) {
     lock.waitLock(20000);
     const fn = ACTIONS[act];
     if (!fn) return out({ ok: false, error: 'Unknown action: ' + act });
+    const day = body.date || (body.row && body.row['Date']);
+    if (day && /^(checkin|saveCheckins|saveScores|finalize|reopen)$/.test(act) && archiveFile(day)) return out({ ok: false, error: 'The ' + String(day).slice(0, 4) + ' season is archived. Its check-ins and scores can be read but not changed.' });
     const res = fn(body) || {};
     return out(Object.assign({ ok: true }, res));
   } catch (err) {
@@ -247,6 +250,7 @@ const ACTIONS = {
     // The winner is Results' 1st place row; the center is on Schedule. Tournaments keeps the day's totals.
     // Prizes, total paid out and the cut come from the payout sheet, so Finalize writes only the entries (Greg: real data only).
     if (!keep) upsert('Tournaments', 'Date', b.date, { 'Date': b.date, 'Entries': r.entries, 'Source': 'Website (Finalize day)' });
+    applyDayToAverages(b.date); // every finalized day's games go into each member's running totals (Mark: averages after every event)
     return {};
   },
   // Staff undo a Finalize.
@@ -254,11 +258,122 @@ const ACTIONS = {
     deleteWhere('Results', x => x['Date'] === b.date && x['Source'] === 'Website (Finalize day)');
     const t = readTab('Tournaments').find(x => isoV(x['Date']) === b.date); // only undo what Finalize wrote; payout-sheet totals stay
     if (t && t['Source'] === 'Website (Finalize day)') upsert('Tournaments', 'Date', b.date, { 'Entries': '', 'Source': '' });
+    removeDayFromAverages(b.date); // a reopened day comes back out of the running totals until it is finalized again
     return {};
   },
   // Lets the site check a staff key before it shows staff pages.
   checkKey() { return {}; }
 };
+
+/* ---------- running averages (Greg, Dec 2, 2026) ----------
+   Each member's row keeps "Tour games" and "Tour pins" (scratch pinfall of every game bowled on the Tour).
+   Finalize day adds that day's games from the Scores tab; Reopen takes them back out; finalizing again replaces them,
+   so a day is never counted twice. What each day added is kept in the "Averages log" tab (one row per bowler per day).
+   Average = Tour pins / Tour games, rounded down, once a bowler has at least the "Averages: minimum games" setting
+   (default 3, one tournament). Until then the Average already on file stays. Hdcp follows the Average as always.
+   Because the totals live on Members, old Scores can be archived without changing anyone's average. */
+const AVG_LOG = 'Averages log', AVG_GAMES = 'Tour games', AVG_PINS = 'Tour pins';
+function avgMinGames() { const r = readTab('Settings').find(x => x['Setting'] === 'Averages: minimum games'); const n = r ? +r['Value'] : NaN; return isNaN(n) ? 3 : n; }
+function logSheet() {
+  const ss = SpreadsheetApp.getActive(); let s = ss.getSheetByName(AVG_LOG);
+  if (!s) { s = ss.insertSheet(AVG_LOG); s.getRange(1, 1, 1, 6).setValues([['Date', 'Member #', 'Bowler', 'Games', 'Pins', 'Added at']]); styleHeader(s); }
+  return s;
+}
+// That day's scratch games per bowler, from Scores. Sample games (demo) never count.
+function dayGames(date) {
+  const by = {};
+  readTab('Scores').filter(r => isoV(r['Date']) === date).forEach(r => {
+    const sample = String(r['Sample games'] || '').split(/\s*,\s*/).filter(Boolean).map(Number);
+    const g = ['Game 1', 'Game 2', 'Game 3', 'Game 4'].map((k, i) => sample.indexOf(i + 1) >= 0 ? '' : r[k]).filter(v => v !== '' && v != null && !isNaN(+v)).map(Number);
+    if (!g.length) return;
+    const k = String(r['Member #'] || '').trim() ? '#' + String(r['Member #']).trim() : 'n:' + nameKey(r['Bowler']);
+    const o = by[k] = by[k] || { num: String(r['Member #'] || '').trim(), name: r['Bowler'], games: 0, pins: 0 };
+    o.games += g.length; o.pins += g.reduce((a, b) => a + b, 0);
+  });
+  return Object.values(by);
+}
+// Adds (sign 1) or takes back (sign -1) a list of { num, name, games, pins } on Members, then redoes Average and Hdcp for those rows.
+function bumpMembers(list, sign) {
+  if (!list.length) return [];
+  const s = sheet('Members'), h = ensureCols(s, [AVG_GAMES, AVG_PINS]), n = s.getLastRow() - 1; if (n < 1) return list.map(x => x.name);
+  const v = s.getRange(2, 1, n, h.length).getValues(), c = k => h.indexOf(k);
+  const ci = { num: c('Member #'), full: c('Full name'), g: c(AVG_GAMES), p: c(AVG_PINS), avg: c('Average'), hd: c('Hdcp') };
+  const H = hcpRule(), min = avgMinGames(), missing = [];
+  list.forEach(x => {
+    let i = x.num && ci.num >= 0 ? v.findIndex(r => String(r[ci.num]).trim() === x.num) : -1;
+    if (i < 0) i = v.findIndex(r => nameKey(r[ci.full]) === nameKey(x.name));
+    if (i < 0) { missing.push(x.name); return; }
+    const g = Math.max(0, (+v[i][ci.g] || 0) + sign * x.games), p = Math.max(0, (+v[i][ci.p] || 0) + sign * x.pins);
+    v[i][ci.g] = g || ''; v[i][ci.p] = p || '';
+    if (g >= min && g > 0) { v[i][ci.avg] = Math.floor(p / g); if (ci.hd >= 0) v[i][ci.hd] = hcpOf(v[i][ci.avg], H); }
+    [ci.g, ci.p, ci.avg, ci.hd].forEach(k => { if (k >= 0) s.getRange(i + 2, k + 1).setValue(v[i][k]); });
+  });
+  return missing;
+}
+function removeDayFromAverages(date) {
+  const L = readTab(AVG_LOG, SpreadsheetApp.getActive()).filter(r => isoV(r['Date']) === date);
+  if (!L.length) return;
+  bumpMembers(L.map(r => ({ num: String(r['Member #'] || '').trim(), name: r['Bowler'], games: +r['Games'] || 0, pins: +r['Pins'] || 0 })), -1);
+  logSheet(); deleteWhere(AVG_LOG, r => isoV(r['Date']) === date);
+}
+function applyDayToAverages(date) {
+  removeDayFromAverages(date); // finalizing a day again replaces what it added before
+  const list = dayGames(date); if (!list.length) return;
+  const missing = bumpMembers(list, 1), at = new Date().toISOString();
+  logSheet(); appendRows(AVG_LOG, list.filter(x => missing.indexOf(x.name) < 0).map(x => ({ 'Date': date, 'Member #': x.num, 'Bowler': x.name, 'Games': x.games, 'Pins': x.pins, 'Added at': at })));
+}
+
+/* ---------- season archive (Greg, Dec 2, 2026) ----------
+   A Google Sheet file holds 10 million cells. Check-ins and Scores grow fastest (about 350,000 cells a season), so once a season
+   is over its Check-ins and Scores rows move to their own file, "9 Tap Tour Data <year>", in the same Drive folder.
+   Everything the public pages show (Results, Members, Jackpot Winners, BOTY, Pots, Recaps, Schedule, Tournaments) stays here.
+   The Settings tab gets a row "Archive <year>" with the archive file's id; the web app reads an archived day from that file
+   by itself, and refuses changes to it. Run it from the sheet's menu: 9 Tap Tour > Archive a season. */
+function archiveFile(date) {
+  const y = String(date || '').slice(0, 4); if (!/^\d{4}$/.test(y)) return null;
+  const r = readTab('Settings').find(x => x['Setting'] === 'Archive ' + y); if (!r || !r['Value']) return null;
+  try { return SpreadsheetApp.openById(String(r['Value']).trim()); } catch (e) { throw new Error('Archive file for ' + y + ' can\'t be opened: ' + e.message); }
+}
+function archiveSeason(year) {
+  year = String(year || '').trim();
+  if (!/^\d{4}$/.test(year)) throw new Error('Give a year, like 2026.');
+  if (+year >= +today().slice(0, 4)) throw new Error('Only a finished season can be archived (' + year + ' is not over yet).');
+  if (readTab('Settings').some(x => x['Setting'] === 'Archive ' + year)) throw new Error(year + ' is already archived.');
+  const inYear = r => isoV(r['Date']).slice(0, 4) === year, TABS = ['Check-ins', 'Scores'];
+  const rows = {}; TABS.forEach(t => rows[t] = readTabRaw(sheet(t)).filter(inYear));
+  if (!TABS.some(t => rows[t].length)) throw new Error('No check-ins or scores from ' + year + ' to archive.');
+  const unfinal = [...new Set(rows['Scores'].map(r => isoV(r['Date'])))].filter(d => !readTab('Results').some(x => isoV(x['Date']) === d));
+  if (unfinal.length) throw new Error('These days have scores but no Results yet; finalize them first: ' + unfinal.join(', '));
+  const main = SpreadsheetApp.getActive(), arc = SpreadsheetApp.create('9 Tap Tour Data ' + year);
+  try { const f = DriveApp.getFileById(main.getId()).getParents(); if (f.hasNext()) DriveApp.getFileById(arc.getId()).moveTo(f.next()); } catch (e) {} // same folder when allowed
+  TABS.forEach((t, i) => {
+    const src = sheet(t), h = headers(src), s = i === 0 ? arc.getSheets()[0].setName(t) : arc.insertSheet(t);
+    s.getRange(1, 1, 1, h.length).setValues([h]); styleHeader(s);
+    const out = rows[t].map(r => h.map(k => r[k] == null ? '' : r[k]));
+    if (out.length) s.getRange(2, 1, out.length, h.length).setNumberFormat('@').setValues(out);
+  });
+  // Check the copy before anything is removed here.
+  TABS.forEach(t => { const got = readTab(t, arc).length; if (got !== rows[t].length) throw new Error('Archive copy of ' + t + ' has ' + got + ' rows, expected ' + rows[t].length + '. Nothing was removed.'); });
+  upsert('Settings', 'Setting', 'Archive ' + year, { 'Setting': 'Archive ' + year, 'Value': arc.getId() });
+  TABS.forEach(t => { // delete in blocks of neighbouring rows (one call per block, so a season of rows stays well inside the time limit)
+    const s = sheet(t), all = readTabRaw(s); let end = -1;
+    for (let i = all.length - 1; i >= -1; i--) {
+      const hit = i >= 0 && inYear(all[i]);
+      if (hit && end < 0) end = i;
+      if (!hit && end >= 0) { s.deleteRows(i + 3, end - i); end = -1; }
+    }
+  });
+  const msg = 'Archived ' + year + ': ' + rows['Check-ins'].length + ' check-ins and ' + rows['Scores'].length + ' score rows moved to "9 Tap Tour Data ' + year + '" (' + arc.getUrl() + ').';
+  Logger.log(msg); return msg;
+}
+// Sheet menu: 9 Tap Tour > Archive a season
+function onOpen() { SpreadsheetApp.getUi().createMenu('9 Tap Tour').addItem('Archive a season...', 'archiveSeasonPrompt').addToUi(); }
+function archiveSeasonPrompt() {
+  const ui = SpreadsheetApp.getUi(), last = String(+today().slice(0, 4) - 1);
+  const a = ui.prompt('Archive a season', 'Which year? Its check-ins and scores move to their own file. Results, members, jackpots and BOTY stay here. (Suggested: ' + last + ')', ui.ButtonSet.OK_CANCEL);
+  if (a.getSelectedButton() !== ui.Button.OK) return;
+  try { ui.alert(archiveSeason(a.getResponseText() || last)); } catch (e) { ui.alert('Not archived: ' + e.message); }
+}
 
 /* ---------- sheet helpers ---------- */
 
@@ -316,7 +431,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-12-02b';
+const FIX_VER = 'fix-2026-12-02c';
 function runFixes() {
   let lock = null;
   try {
@@ -530,8 +645,9 @@ function cellOut(v, k) {
   if (v instanceof Date) return v.getFullYear() < 1901 ? Utilities.formatDate(v, tz(), 'h:mm a') : Utilities.formatDate(v, tz(), 'yyyy-MM-dd'); // a time-only cell (squad time) has no real date
   return v;
 }
-function readTab(name) {
-  const s = sheet(name), h = dataHeaders(s), n = s.getLastRow() - 1;
+function readTab(name, ss) {
+  const s = ss ? ss.getSheetByName(name) : sheet(name); if (!s) return [];
+  const h = dataHeaders(s), n = s.getLastRow() - 1;
   if (n < 1) return [];
   const vals = s.getRange(2, 1, n, h.length).getValues();
   return vals.filter(r => r.some(v => v !== '' && v !== null)).map(r => {
@@ -1038,15 +1154,17 @@ const README = [
   ['BOTY', 'Bowler of the Year standings by season, with the date they are as of.', 'Bowler of the Year.'],
   ['Recaps', 'Subject and story of each Tour email recap.', 'Results (champion story), home champion card.'],
   ['Venues', 'Bowling centers: address, phone, lanes, lane order, bowlers per lane, bowlers per even lane (blank = same; Lucky Strike 3 odd / 2 even), max when full (applies to every lane), how to fill. Tournaments on record and Last used are formulas over Schedule.', 'Schedule (address, phone), Setup > Venues.'],
-  ['Check-ins', 'Filled by the website on tournament day. Name, average and bonus pins are copied on purpose: they record what was true that day.', 'Desk, phones, Scores, Standings, TV.'],
-  ['Scores', 'Filled by the website as rovers enter scores.', 'Scores, Standings, TV (reads only this tab).'],
+  ['Check-ins', 'Filled by the website on tournament day. Name, average and bonus pins are copied on purpose: they record what was true that day. Kept after Finalize (never wiped); a finished season moves to its archive file (see Archive).', 'Desk, phones, Scores, Standings, TV.'],
+  ['Scores', 'Filled by the website as rovers enter scores. Every game is kept after Finalize; Results holds only the totals. A finished season moves to its archive file (see Archive).', 'Scores, Standings, TV (reads only this tab).'],
   ['Settings', 'Tour-wide values: entry fees, check-in minutes, handicap formula, dues, website, demo mode.', 'Setup > Tour, every handicap.'],
-  ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Nov 28, 2026.', '']
+  ['Averages log', 'One row per bowler per finalized day: the games and scratch pins that day added to their Tour games and Tour pins on Members. Reopen takes a day back out; finalizing again replaces it, so no day counts twice.', 'None (a record). Members > Average is Tour pins / Tour games, rounded down, once a bowler has the Settings value "Averages: minimum games" (3 if blank).'],
+  ['Archive', 'Once a season is over, 9 Tap Tour > Archive a season (sheet menu) moves that year\'s Check-ins and Scores to their own file, "9 Tap Tour Data <year>", in the same folder, and adds "Archive <year>" (the file id) to Settings. Everything else stays here. A file holds 10 million cells; the Tour adds about 350,000 a season, so this is about speed, not running out.', 'Desk, Scores and Standings read an archived day from its file automatically; it can\'t be changed. Averages don\'t need old scores (Tour games / Tour pins on Members).'],
+  ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Dec 2, 2026.', '']
 ];
 function fixReadme() {
-  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme4')) return;
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme5')) return;
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
   s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); styleHeader(s);
-  P.setProperty('readme4', '1');
+  P.setProperty('readme5', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }
