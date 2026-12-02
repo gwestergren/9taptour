@@ -316,7 +316,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-12-01a';
+const FIX_VER = 'fix-2026-12-02a';
 function runFixes() {
   let lock = null;
   try {
@@ -324,7 +324,7 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixLuckyStrike, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixPayouts2, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixLuckyStrike, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
@@ -736,6 +736,10 @@ const PAYOUTS = {
   '2026-11-22': { rows: [["1","Miles Nerona",7,0,841,2678],["2","Samson Ibale",-7,0,803,1176],["3","Greg Burdsall",5,2,790,603],["4","Albert Huie",21,1,765,255],["5","Joe McDowell",14,2,762,235],["6","Joseph Benaso",20,3,760,220],["7","Tyler Jackson",32,3,758,210],["8","Jerry Smith",35,1,756,200],["9","Oscar Gestoso",23,3,754,190],["10","Dare Edosoman",10,1,751,180],["11","Yanis Green",0,3,749,170],["12","Nicholas Pagdilao",44,0,746,160],["13","Helen Salagan",31,0,744,150],["14","Troy Breeding",18,0,738,140],["15T","James Walters Jr",24,0,737,125],["15T","Marshall Carter",36,0,737,125],["17","Dale Roberts Jr",52,0,733,115],["18","Kannha Tong",34,2,732,110],["19","Irene Balane",38,0,730,105],["20T","Neil Adamos",4,2,728,98],["20T","Michael Hopfner",33,0,728,98],["22","Chris Fly",25,0,722,90],["23","Cesar Lim",16,1,721,85],["24","Elmier Prado",0,0,720,82],["25","Steve Taylor",44,1,716,79],["26","Andy Snow",7,1,715,76],["27","Librado Sabado",18,0,710,73],["28","James Black",7,2,709,71],["29","Teddy Drake",38,0,708,69],["30","Walt Dalrymple",33,0,706,67],["31","Freddie DeGuzman",13,3,705,65]], prog: [['Miles Nerona', 1628], ['Samson Ibale', 651], ['Greg Burdsall', 326]] },
   '2026-11-15': { rows: [["1","Joel Brown",33,1,843,2340],["2","Samson Ibale",-7,2,769,1046],["3","Aaron San Luis",9,0,760,558],["4","Bob Anderson",45,1,756,290],["5","Brandon Parker",34,0,754,270],["6","Peter Novak",27,0,750,255],["7","Dennis Latham",35,2,749,240],["8","Bob Rouse",32,0,746,230],["9","Ralph Thompson",31,4,742,220],["10","Serina Reese",34,0,740,215],["11","Chuck Marshall",27,0,737,210],["12","Troy Fischlin",34,2,736,205],["13","Nicholas Pagdilao",45,1,733,200],["14","Will Twyman",26,1,731,195],["15","David Wade",31,2,730,190],["16","Kahlee Barrio",48,5,727,185],["17","Li'i Kalima-Marion",10,0,722,180],["18","Stephanie Lanouette",39,3,718,175],["19","Dale Roberts Jr",52,0,716,170],["20T","Leo Aguiling",25,0,713,162],["20T","Earl Kleist",9,2,713,162],["22T","Thomas Donahue",31,1,712,152],["22T","Jeremy Lanouette",13,1,712,152],["24","Joseph Frank III",28,0,710,145],["25","Johnny Seng",27,1,709,140],["26","Walt Dalrymple",33,0,707,135],["27","Kevin Mock",22,2,705,130],["28T","Dale Coleman",27,2,704,122],["28T","Crisanta Williams",61,2,704,122],["30","Rick Sandoval Jr",48,0,703,115],["31","Alex Cady",16,0,701,110],["32T","Rolando Liscano",33,2,699,103],["32T","Adam Steen",45,5,699,103],["34","Greg Martinez",39,3,694,95],["35","Cliff Taimanglo",28,1,693,92],["36T","Bill Sprinkle",36,0,692,88],["36T","Andrey Williams",44,3,692,88],["38","Terry Farr",50,1,691,85],["39","Adam Dreller",30,0,690,83],["40T","Margie Victor",50,1,688,79],["40T","Ben Madsen",25,4,688,79],["40T","Ernie Jones",59,5,688,79],["43T","Teddy Drake",39,0,687,74],["43T","David Pettengill",39,0,687,74],["45","Kris Koepke",23,0,678,71],["46","John Hart",27,0,676,69],["47","Andy Snow",7,2,673,67],["48T","Jacob Phillips",30,0,672,33],["48T","Aron Golden",20,0,672,33]], prog: [['Joel Brown', 1240], ['Samson Ibale', 496], ['Aaron San Luis', 248]] }
 };
+// Payout sheets that came later (Greg, Dec 2: Nov 29 Lucky Strike). Written once each by fixPayouts2 (property payouts2).
+const PAYOUTS2 = {
+  '2026-11-29': { rows: [["1", "Stephanie Lanouette", 38, 2, 811, 2180], ["2", "Kris Koepke", 22, 1, 798, 977], ["3", "Joseph Frank III", 27, 0, 785, 488], ["4", "Earl Kleist", 10, 2, 780, 245], ["5", "Brendon Mareson", 49, 0, 773, 230], ["6", "Miguel Alagar", 12, 2, 767, 220], ["7", "Troy Breeding", 17, 0, 764, 210], ["8", "Marshall Carter", 35, 0, 762, 200], ["9", "Ed Berg Jr", 22, 2, 760, 190], ["10", "Oscar Gestoso", 23, 1, 759, 180], ["11", "Andrey Williams", 43, 2, 753, 170], ["12", "Marilyn Mateo", 36, 4, 752, 160], ["13T", "Anthony Balane", 11, 2, 750, 147], ["13T", "Brian Selck", 24, 2, 750, 147], ["15", "Dare Edosoman", 10, 0, 749, 140], ["16", "Brian Peters", 3, 0, 747, 135], ["17", "Cesar Lim", 16, 0, 746, 130], ["18", "Irene Balane", 37, 0, 739, 125], ["19", "Joni Armstrong", 56, 0, 737, 120], ["20", "Malou Aninion", 55, 1, 734, 115], ["21", "Joey Pesner", 22, 0, 732, 110], ["22", "Tim Fierro", 15, 0, 730, 105], ["23", "Red Mateo", 21, 1, 726, 100], ["24", "Nicholas Pagdilao", 43, 0, 722, 95], ["25", "James Black", 7, 1, 719, 90], ["26T", "Bob Berryman", 23, 2, 717, 86], ["26T", "David Wade", 30, 1, 717, 86], ["28", "Andy Snow", 7, 0, 715, 81], ["29", "Freddie de Guzman", 13, 2, 711, 78], ["30", "Rick Kelley", 36, 2, 709, 75], ["31", "Steve Taylor", 43, 0, 708, 72], ["32", "Joel Brown", 32, 0, 707, 69], ["33", "Adam Dreller", 28, 1, 706, 67], ["34", "Crisanta Williams", 60, 1, 703, 65]], prog: [['Stephanie Lanouette', 1130], ['Kris Koepke', 452], ['Joseph Frank III', 226]] }
+};
 // Greg (Nov 28): "David Pettengill Sr" on the payout sheet is David Pettengill; "Librado Sabado" is the member on file as "Jr. Sabado",
 // whose row (and name on every tab) becomes Librado Sabado.
 const PAYOUT_ASK = [];
@@ -754,6 +758,18 @@ function renameEverywhere(from, to, first, last, nick) {
 }
 function fixPayouts() {
   const P = PropertiesService.getScriptProperties(); if (P.getProperty('payouts1')) return;
+  writePayouts(PAYOUTS);
+  renameEverywhere('Jr. Sabado', 'Librado Sabado', 'Librado', 'Sabado', 'Jr'); // he goes by Jr (Greg)
+  dedupeMembers(sheet('Members')); sortMembers(sheet('Members'));
+  P.setProperty('payouts1', '1');
+}
+function fixPayouts2() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('payouts2')) return;
+  writePayouts(PAYOUTS2); dedupeMembers(sheet('Members')); sortMembers(sheet('Members'));
+  P.setProperty('payouts2', '1');
+}
+// Full Results rows + Progressive Pot rows (Jackpot Winners) for each date, and a Members row (names only) for bowlers not on it yet.
+function writePayouts(PAYOUTS) {
   Object.keys(PAYOUTS).forEach(d => { const x = PAYOUTS[d], src = 'Tour payout sheet';
     replaceWhere('Results', r => r['Date'] === d && !/finalize/i.test(String(r['Source'] || '')), x.rows.map(r => ({ 'Date': d, 'Place': r[0], 'Bowler': r[1], 'Handicap': r[2], 'Bonus pins': r[3], 'Total': r[4], 'Prize': r[5], 'Source': src })));
     const have = readTab('Jackpot Winners').filter(r => r['Date'] === d && /progressive/i.test(r['Jackpot'] || '')).map(r => nameKey(r['Bowler']));
@@ -768,9 +784,6 @@ function fixPayouts() {
     const parts = n.split(/\s+/), sfx = /^(jr|sr|ii|iii|iv)\.?$/i.test(parts[parts.length - 1]) && parts.length > 2 ? 2 : 1;
     add.push({ 'First name': parts.slice(0, parts.length - sfx).join(' '), 'Last name': parts.slice(parts.length - sfx).join(' '), 'Full name': n }); }));
   if (add.length) { appendRows('Members', add); sortMembers(ms); }
-  renameEverywhere('Jr. Sabado', 'Librado Sabado', 'Librado', 'Sabado', 'Jr'); // he goes by Jr (Greg)
-  dedupeMembers(ms); sortMembers(ms);
-  P.setProperty('payouts1', '1');
 }
 // Lists of numbers that Sheets had turned into dates go back to "3, 4"; the columns become plain text.
 function fixTextCols() {
