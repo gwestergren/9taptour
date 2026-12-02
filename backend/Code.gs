@@ -190,7 +190,7 @@ const ACTIONS = {
       const f = v.fmt || {};
       upsert('Venues', 'Venue', v.name, {
         'Venue': v.name, 'City': v.city, 'Lanes (first)': f.first, 'Lanes (last)': f.last, 'Lane order': f.dir,
-        'Bowlers per lane': f.max, 'Max per lane when full': f.overflow ? f.overflowMax : '',
+        'Bowlers per lane': f.max, 'Bowlers per even lane': f.even >= 1 && f.even !== f.max ? f.even : '', 'Max per lane when full': f.overflow ? f.overflowMax : '',
         'How to fill': f.fill === 'spread' ? 'One per lane, then wrap' : 'Fill each lane first'
       });
     });
@@ -316,7 +316,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-11-29a';
+const FIX_VER = 'fix-2026-12-01a';
 function runFixes() {
   let lock = null;
   try {
@@ -324,10 +324,20 @@ function runFixes() {
     lock = LockService.getScriptLock(); if (!lock.tryLock(15000)) { lock = null; return; }
     if (P.getProperty('fixVer') === FIX_VER) return;
     let ok = true;
-    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
+    [fixMembers, fixMemberCols, fixCheckinCity, fixSchedule, fixSchedulePast, fixBoty, fixDates, fixSetupCols, fixHcpSettings, fixSortAll, fixOneHome, fixPayouts, fixTextCols, fixPotsBox, fixTourVenue, fixHeaders, fixMemberOrder, fixNames2, fixHdcpFill, fixMemberAvgs, fixLuckyStrike, fixReadme].forEach(f => { try { f(); } catch (e) { ok = false; console.error(f.name + ': ' + e); } });
     if (ok) P.setProperty('fixVer', FIX_VER); // a fix that failed gets another try on the next request
   } catch (e) { console.error('runFixes: ' + e); }
   finally { if (lock) try { lock.releaseLock(); } catch (_) {} }
+}
+// One-time (Dec 1, Greg from Mark's notes): Lucky Strike has 40 lanes, start at lane 1, 3 bowlers on each odd lane and 2 on each even lane.
+// "Bowlers per even lane" blank = same as Bowlers per lane (every other venue).
+function fixLuckyStrike() {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('luckyStrike1')) return;
+  const s = SpreadsheetApp.getActive().getSheetByName('Venues'); if (!s) return;
+  ensureCols(s, ['Bowlers per even lane']);
+  const row = readTabRaw(s).find(r => String(r['Venue'] || '').trim().toLowerCase() === 'lucky strike');
+  upsert('Venues', 'Venue', row ? row['Venue'] : 'Lucky Strike', { 'City': row && row['City'] ? undefined : 'Lynnwood', 'Lanes (first)': 1, 'Lanes (last)': 40, 'Lane order': 'up', 'Bowlers per lane': 3, 'Bowlers per even lane': 2 });
+  P.setProperty('luckyStrike1', '1');
 }
 // Handicap formula rows in Settings (Setup -> Tour): Rule 12 is 90% of (220 - average), lowest average 125.
 function fixHcpSettings() {
@@ -958,16 +968,16 @@ const README = [
   ['Pots', 'One row per Tour email or staff change: 9-Tap Jackpot and Progressive Pot. The newest row is current; the box at the right shows it (formulas).', 'Home page pots, flyer. Setup > Tournament adds a row.'],
   ['BOTY', 'Bowler of the Year standings by season, with the date they are as of.', 'Bowler of the Year.'],
   ['Recaps', 'Subject and story of each Tour email recap.', 'Results (champion story), home champion card.'],
-  ['Venues', 'Bowling centers: address, phone, lanes, lane order, bowlers per lane, max when full, how to fill. Tournaments on record and Last used are formulas over Schedule.', 'Schedule (address, phone), Setup > Venues.'],
+  ['Venues', 'Bowling centers: address, phone, lanes, lane order, bowlers per lane, bowlers per even lane (blank = same; Lucky Strike 3 odd / 2 even), max when full (applies to every lane), how to fill. Tournaments on record and Last used are formulas over Schedule.', 'Schedule (address, phone), Setup > Venues.'],
   ['Check-ins', 'Filled by the website on tournament day. Name, average and bonus pins are copied on purpose: they record what was true that day.', 'Desk, phones, Scores, Standings, TV.'],
   ['Scores', 'Filled by the website as rovers enter scores.', 'Scores, Standings, TV (reads only this tab).'],
   ['Settings', 'Tour-wide values: entry fees, check-in minutes, handicap formula, dues, website, demo mode.', 'Setup > Tour, every handicap.'],
   ['Note', 'Real data only: blank means we don\'t have the real value yet (demo check-ins are tagged Sample). Staff change data through the website, not here. Updated Nov 28, 2026.', '']
 ];
 function fixReadme() {
-  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme3')) return;
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('readme4')) return;
   const ss = SpreadsheetApp.getActive(), s = ss.getSheetByName('Read me') || ss.insertSheet('Read me', 0);
   s.clearContents(); s.getRange(1, 1, README.length, 3).setValues(README).setWrap(true).setVerticalAlignment('top'); styleHeader(s);
-  P.setProperty('readme3', '1');
+  P.setProperty('readme4', '1');
 }
 function rowsFor(rows, date) { return (rows || []).map(r => Object.assign({}, r, { 'Date': date })); }

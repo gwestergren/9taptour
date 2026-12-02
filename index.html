@@ -1546,7 +1546,7 @@ const SHEET = {
   },
   H: (() => { const num = x => x === "" || x == null || isNaN(+x) ? undefined : +x, list = x => { x = String(x == null ? "" : x).trim(); const d = /^\d{4}-(\d\d)-(\d\d)$/.exec(x); if (d) x = +d[1] + ", " + +d[2]; return x.split(",").map(t => t.trim()).filter(Boolean); }; // Sheets can turn "3, 4" into the date 3/4 (Nov 28); read it back as the list
     const fmtOf = (r, first, last) => { const f = {}, put = (k, v) => { if (v !== undefined && v !== "") f[k] = v; }, full = num(r["Max per lane when full"]);
-      put("first", num(r[first])); put("last", num(r[last])); put("dir", r["Lane order"] === "down" ? "down" : r["Lane order"] ? "up" : undefined); put("max", num(r["Bowlers per lane"]));
+      put("first", num(r[first])); put("last", num(r[last])); put("dir", r["Lane order"] === "down" ? "down" : r["Lane order"] ? "up" : undefined); put("max", num(r["Bowlers per lane"])); put("even", num(r["Bowlers per even lane"])); // blank = same as every other lane
       if (r["How to fill"]) f.fill = /one per lane/i.test(r["How to fill"]) ? "spread" : "lane";
       if (f.max !== undefined) { f.overflow = full !== undefined; f.overflowMax = full !== undefined ? full : f.max; }
       return f; };
@@ -2219,7 +2219,9 @@ const VIEWS = {
           </div>
           <div class="su-q"><span class="sc-lbl">Start placing bowlers at</span>${seg("su-dir", [["up", `Lane <span id="su-lo"></span>, counting up`], ["down", `Lane <span id="su-hi"></span>, counting down`]], "")}</div></div>
         <div class="panel su-card"><h3>Bowlers per lane</h3>
-          <div class="su-q">${step("su-max", 3, "bowlers")}</div>
+          <div class="su-q"><span class="sc-lbl" id="su-max-l">Every lane</span>${step("su-max", 3, "bowlers")}</div>
+          <label class="ck-tog"><input type="checkbox" id="su-split"> <span>Even lanes take a different number</span></label>
+          <div class="su-q" id="su-even-q" hidden><span class="sc-lbl">Even lanes</span>${step("su-even", 2, "bowlers on even lanes")}</div>
           <div class="su-q"><span class="sc-lbl">How to fill</span>${seg("su-fill", [["lane", "Fill each lane first"], ["spread", "One per lane, then wrap"]], "")}</div>
           <label class="ck-tog"><input type="checkbox" id="su-over"> <span>When every lane is full, allow up to <input id="su-overmax" type="number" inputmode="numeric" min="2" max="10" class="su-mini"> per lane</span></label></div>
         <div class="panel su-card su-wide su-sumcard"><h3>This venue</h3><div id="su-vsum"></div></div>
@@ -3394,12 +3396,13 @@ const CFG = {
   lastFee(k) { try { const f = JSON.parse(localStorage.getItem(k)); return typeof f === "number" ? f : null; } catch (_) { return null; } },
   // Before check-in can open, staff confirm the tournament's setup (Greg, Nov 27). The confirmation is tied to these
   // values: change any of them afterwards and the setup needs confirming again.
-  sig(c) { return JSON.stringify([(c.venue && VEN.find(c.venue) || {}).name || c.venueName || "", c.first, c.last, c.dir, c.max, c.fill, !!c.overflow, c.overflowMax, c.games, c.count, (c.squads || []).map(CFG.normT), c.openMins, c.fee, c.fee2]); }, // lanes out of service can change on the day without confirming again (Greg, Nov 28)
+  sig(c) { return JSON.stringify([(c.venue && VEN.find(c.venue) || {}).name || c.venueName || "", c.first, c.last, c.dir, c.max, CFG.split(c) ? c.even : "", c.fill, !!c.overflow, c.overflowMax, c.games, c.count, (c.squads || []).map(CFG.normT), c.openMins, c.fee, c.fee2]); }, // lanes out of service can change on the day without confirming again (Greg, Nov 28)
   confirmed(e) { const c = CFG.get(e); return !!c.confirmedSig && c.confirmedSig === CFG.sig(c); },
   problems(c) { const o = [], sq = c.squads || [], t = sq.map(CFG.parseT);
     if (!c.venueName && !(c.venue && VEN.find(c.venue))) o.push("Pick the venue (Tournaments tab)");
     if (!(c.first >= 1) || !(c.last > c.first)) o.push("Lane range doesn't look right (Venues tab)");
     if (!(c.max >= 1)) o.push("Set bowlers per lane (Venues tab)");
+    if (c.even != null && c.even !== "" && !(c.even >= 1)) o.push("Set bowlers on even lanes (Venues tab)");
     if (c.last >= c.first && !CFG.order(c).length) o.push("Every lane is out of service (Tournaments tab)");
     if (!sq.length) o.push("Add at least one squad time");
     else if (t.some(x => x == null)) o.push("Fix the squad times (like 11:00 AM)");
@@ -3434,6 +3437,13 @@ const CFG = {
   // Tap a pair: out of service if it wasn't, back in service if it was.
   toggleDown(c, key) { const L = String(key).split(",").map(Number), dn = CFG.down(c), on = L.some(n => dn.includes(n)); c.down = on ? dn.filter(n => !L.includes(n)) : dn.concat(L); return !on; },
   cap(c) { return c.overflow ? Math.max(c.max, c.overflowMax) : c.max; },
+  // Odd and even lanes can take different numbers (Lucky Strike: 3 on the odd lane, 2 on the even lane; Greg, Dec 1).
+  // c.even blank = every lane takes c.max. lim = the usual limit for lane n; capAt = its limit once every lane is full.
+  split(c) { return c.even >= 1 && c.even !== c.max; },
+  lim(c, n) { return CFG.split(c) && n % 2 === 0 ? c.even : c.max; },
+  capAt(c, n) { return c.overflow ? Math.max(CFG.lim(c, n), c.overflowMax) : CFG.lim(c, n); },
+  perText(c) { return CFG.split(c) ? `${c.max} on odd lanes, ${c.even} on even lanes` : `${c.max} per lane`; },
+  seats(c, lanes) { return (lanes || CFG.order(c)).reduce((t, n) => t + CFG.lim(c, n), 0); },
   // Squad times have no am/pm: 9:00-12:59 is morning/noon, 1:00-8:59 is afternoon/evening.
   // Squad times: "10:00 AM". Older data has no AM/PM: 7:00-11:59 is morning, 12:00-6:59 is afternoon/evening.
   parseT(t) { const m = /^(\d{1,2})(?::?(\d{2}))?\s*([ap])?\.?m?\.?$/i.exec(String(t).trim()); if (!m) return null; let h = +m[1], mi = m[2] ? +m[2] : 0; if (h < 1 || h > 12 || mi > 59) return null; const ap = m[3] ? m[3].toLowerCase() : (h >= 7 && h <= 11 ? "a" : "p"); h = h % 12 + (ap === "p" ? 12 : 0); return h * 60 + mi; },
@@ -3472,12 +3482,12 @@ const TOUR = {
 };
 const VEN = {
   KEY: "9tap-venues",
-  FIELDS: ["first", "last", "dir", "max", "fill", "overflow", "overflowMax"], // games and squads are per tournament; fees and check-in minutes are Tour-wide
+  FIELDS: ["first", "last", "dir", "max", "even", "fill", "overflow", "overflowMax"], // games and squads are per tournament; fees and check-in minutes are Tour-wide
   fmt(c) { const f = {}; VEN.FIELDS.forEach(k => { if (c[k] !== undefined) f[k] = c[k]; }); return f; },
   same(a, b) { return JSON.stringify(VEN.fmt(a)) === JSON.stringify(VEN.fmt(b)); },
   seed() { // one sample venue per center on the schedule (lane numbers are placeholders)
     const seen = new Set(), out = [];
-    DATA.events.forEach(e => { if (seen.has(e.center)) return; seen.add(e.center); out.push({ id: "v" + out.length, name: e.center, city: e.city, fmt: VEN.fmt(Object.assign(CFG.defaults(e), e.center === "Westside Lanes" ? { first: 1, last: 24, count: 3 } : e.center === "Hi Joy Bowl" ? { first: 1, last: 20 } : {})) }); });
+    DATA.events.forEach(e => { if (seen.has(e.center)) return; seen.add(e.center); out.push({ id: "v" + out.length, name: e.center, city: e.city, fmt: VEN.fmt(Object.assign(CFG.defaults(e), e.center === "Westside Lanes" ? { first: 1, last: 24, count: 3 } : e.center === "Hi Joy Bowl" ? { first: 1, last: 20 } : e.center === "Lucky Strike" ? { first: 1, last: 40, even: 2 } : {})) }); });
     return out;
   },
   all() { let v = null; try { v = JSON.parse(localStorage.getItem(VEN.KEY)); } catch (_) {}  return Array.isArray(v) ? v : VEN.seed(); },
@@ -3747,14 +3757,14 @@ const CK = {
   // What still has to be done before a squad's check-in can close (Greg, Nov 27). Each item: key, text, bowlers.
   // Lanes holding more bowlers than Setup allows: bowlers per lane, or the "when full" number once every lane is full.
   overLanes(e, l, sq) { const cf = CFG.get(e), n = {}; l.filter(r => r.squad === sq && r.paid && r.lane).forEach(r => n[r.lane] = (n[r.lane] || 0) + 1);
-    const lanes = CFG.order(cf), allFull = lanes.every(x => (n[x] || 0) >= cf.max), lim = allFull ? CFG.cap(cf) : cf.max;
-    return { lim, lanes: Object.keys(n).map(Number).filter(x => n[x] > lim).sort((a, b) => a - b), n }; },
+    const lanes = CFG.order(cf), allFull = lanes.every(x => (n[x] || 0) >= CFG.lim(cf, x)), limOf = x => allFull ? CFG.capAt(cf, x) : CFG.lim(cf, x);
+    return { limOf, lanes: Object.keys(n).map(Number).filter(x => n[x] > limOf(x)).sort((a, b) => a - b), n }; },
   rowIssues(e, l, r) { const o = []; if (r.paid && r.lane && CFG.down(CFG.get(e)).includes(r.lane)) o.push("down"); if (r.paid && r.lane && CK.overLanes(e, l, r.squad).lanes.includes(r.lane)) o.push("over"); if (!r.paid) o.push("unpaid"); else if (!r.lane) o.push("nolane"); if (!r.avg) o.push("avg"); if (r.paid && r.lane && CK.repeatOf(e, l, r, r.lane)) o.push("repeat"); return o; },
   issues(e, sq) {
     const l = CK.list(e), rs = l.filter(r => r.squad === sq), n = k => rs.filter(r => CK.rowIssues(e, l, r).includes(k)).length, out = [], pl = (x, a, b) => `${x} ${x === 1 ? a : b}`;
     if (rs.length && CFG.get(e).fee == null) out.push({ k: "fee", text: "Entry fee not set in Setup" });
     [["unpaid", x => `${pl(x, "bowler", "bowlers")} not paid (take payment or remove them)`], ["nolane", x => `${pl(x, "paid bowler has", "paid bowlers have")} no lane`], ["down", x => `${pl(x, "bowler is", "bowlers are")} on a lane pair that's out of service: move them to another pair`],
-     ["over", x => { const ov = CK.overLanes(e, l, sq); return `${ov.lanes.length === 1 ? `Lane ${ov.lanes[0]} has` : `Lanes ${ov.lanes.join(", ")} have`} more than ${ov.lim} bowlers (Setup limit): move ${x === 1 ? "the bowler" : "bowlers"} to another lane`; }],
+     ["over", x => { const ov = CK.overLanes(e, l, sq); return `${ov.lanes.map(x => `lane ${x} has more than ${ov.limOf(x)}`).join(", ").replace(/^l/, "L")} bowlers (Setup limit): move ${x === 1 ? "the bowler" : "bowlers"} to another lane`; }],
      ["avg", x => `${pl(x, "bowler has", "bowlers have")} no Tour average`], ["repeat", x => `${pl(x, "bowler is", "bowlers are")} on a pair they already bowled today`]]
       .forEach(([k, f]) => { const x = n(k); if (x) out.push({ k, text: f(x) }); });
     return out;
@@ -3827,9 +3837,9 @@ const CK = {
   // Re-entry: a bowler in more than one squad that day is never placed on a lane pair they already bowled on.
   pick(e, sq, l, r, friend) {
     const cf = CFG.get(e), c = CK.counts(e, sq, l, r), used = CK.usedPairs(l, r), order = CFG.order(cf).filter(n => !used.has(CK.pair(n)));
-    if (friend && friend.lane && !used.has(CK.pair(friend.lane))) { const a = friend.lane, b = a % 2 ? a + 1 : a - 1; const t = [a, b].filter(x => x >= cf.first && x <= cf.last && c[x] < cf.max && !CFG.down(cf).includes(x)); if (t.length) return t[0]; } // friend's own lane first, never past the per-lane limit
-    const at = cap => { const ok = order.filter(n => c[n] < cap); if (!ok.length) return null; return cf.fill === "spread" ? ok.reduce((b, n) => c[n] < c[b] ? n : b) : ok[0]; };
-    return at(cf.max) ?? (cf.overflow ? at(cf.overflowMax) : null);
+    if (friend && friend.lane && !used.has(CK.pair(friend.lane))) { const a = friend.lane, b = a % 2 ? a + 1 : a - 1; const t = [a, b].filter(x => x >= cf.first && x <= cf.last && c[x] < CFG.lim(cf, x) && !CFG.down(cf).includes(x)); if (t.length) return t[0]; } // friend's own lane first, never past the per-lane limit
+    const at = cap => { const ok = order.filter(n => c[n] < cap(n)); if (!ok.length) return null; return cf.fill === "spread" ? ok.reduce((b, n) => c[n] < c[b] ? n : b) : ok[0]; };
+    return at(n => CFG.lim(cf, n)) ?? (cf.overflow ? at(n => CFG.capAt(cf, n)) : null);
   },
   pair(n) { return Math.ceil(n / 2); },
   pairName(p) { return `${p * 2 - 1}–${p * 2}`; },
@@ -4074,20 +4084,23 @@ function wireSetup() {
     q.addEventListener("blur", () => setTimeout(close, 120));
     close(); return close;
   };
-  const fmtLine = f => `Lanes ${f.first}–${f.last}, starting at lane ${f.dir === "down" ? f.last : f.first} (counting ${f.dir === "down" ? "down" : "up"}), ${f.max} per lane${f.overflow && f.overflowMax > f.max ? ` (${f.overflowMax} when every lane is full)` : ""}, ${f.fill === "spread" ? "one per lane, then wrap" : "fill each lane first"}`;
+  const fmtLine = f => `Lanes ${f.first}–${f.last}, starting at lane ${f.dir === "down" ? f.last : f.first} (counting ${f.dir === "down" ? "down" : "up"}), ${CFG.perText(f)}${f.overflow && f.overflowMax > f.max ? ` (${f.overflowMax} when every lane is full)` : ""}, ${f.fill === "spread" ? "one per lane, then wrap" : "fill each lane first"}`;
 
   /* ---------- Venues tab ---------- */
   let vid = (VEN.find(c.venue) || {}).id || "", F = null, mode = null;
   const DEF = { first: 1, last: 32, dir: "up", max: 3, fill: "lane", overflow: true, overflowMax: 4 };
   const vLoad = id => { vid = id || ""; const v = VEN.find(vid); F = VEN.fmt(Object.assign({}, DEF, v ? v.fmt : {}));
-    $("#su-first").value = F.first; $("#su-last").value = F.last; $("#su-over").checked = F.overflow; $("#su-overmax").value = F.overflowMax; vRedraw(); vSum(); vNote(); clean("v"); };
+    $("#su-first").value = F.first; $("#su-last").value = F.last; $("#su-over").checked = F.overflow; $("#su-overmax").value = F.overflowMax; $("#su-split").checked = CFG.split(F); if (!CFG.split(F)) delete F.even; vRedraw(); vSum(); vNote(); clean("v"); };
   const vSum = () => { F.first = Math.max(1, +$("#su-first").value || 1); F.last = Math.max(F.first, +$("#su-last").value || F.first);
     F.overflow = $("#su-over").checked; F.overflowMax = Math.max(F.max, +$("#su-overmax").value || F.max); $("#su-overmax").disabled = !F.overflow;
     $("#su-lo").textContent = F.first; $("#su-hi").textContent = F.last; $("#su-max").textContent = F.max;
+    { const sp = $("#su-split").checked; if (sp && !(F.even >= 1)) F.even = Math.max(1, F.max - 1); if (!sp) delete F.even;
+      $("#su-even-q").hidden = !sp; $("#su-even").textContent = F.even || ""; $("#su-max-l").textContent = sp ? "Odd lanes" : "Every lane"; }
     [["su-dir", F.dir], ["su-fill", F.fill]].forEach(([id, v]) => $("#" + id).querySelectorAll("[data-v]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === String(v)))));
     const n = F.last - F.first + 1, o = CFG.order(F), v = VEN.find(vid);
-    $("#su-vsum").innerHTML = `<ul class="su-sumlist"><li><b>${n} lanes</b> (${F.first}–${F.last}) × ${F.max} = <b>${n * F.max} bowlers</b> per squad${F.overflow && F.overflowMax > F.max ? `, up to ${n * F.overflowMax} when every lane is full` : ""}.</li>
-      <li>Check-in places ${F.fill === "spread" ? `one bowler on each lane (${o.slice(0, 3).join(", ")}…), then wraps around` : `${F.max} on lane ${o[0]}, then ${F.max} on lane ${o[1] || o[0]}, and so on`}.</li>
+    const all = []; for (let k = F.first; k <= F.last; k++) all.push(k); const seats = CFG.seats(F, all), full = all.reduce((t, k) => t + CFG.capAt(F, k), 0);
+    $("#su-vsum").innerHTML = `<ul class="su-sumlist"><li><b>${n} lanes</b> (${F.first}–${F.last}) × ${CFG.split(F) ? `${F.max} on odd, ${F.even} on even (${F.max + F.even} per pair)` : F.max} = <b>${seats} bowlers</b> per squad${F.overflow && full > seats ? `, up to ${full} when every lane is full` : ""}.</li>
+      <li>Check-in places ${F.fill === "spread" ? `one bowler on each lane (${o.slice(0, 3).join(", ")}…), then wraps around` : `${CFG.lim(F, o[0])} on lane ${o[0]}, then ${CFG.lim(F, o[1] || o[0])} on lane ${o[1] || o[0]}, and so on`}.</li>
       ${v && v.id === (VEN.find(c.venue) || {}).id ? `<li>Used by the ${esc(longDate(e.date))} tournament.</li>` : ""}</ul>`; };
   const vNote = () => { const v = VEN.find(vid), n = $("#su-vnote");
     n.innerHTML = v ? `Editing <b>${esc(v.name)}</b>. Changes apply to every tournament at this venue once you press Save venue.` : "Type the bowling center's name to edit its lanes. Add, rename or remove venues on the Schedule tab."; };
@@ -4095,7 +4108,8 @@ function wireSetup() {
   const vPick = (id, key) => $("#" + id).addEventListener("click", ev => { const b = ev.target.closest("[data-v]"); if (!b) return; F[key] = b.dataset.v; vSum(); touch("v"); });
   vPick("su-dir", "dir"); vPick("su-fill", "fill");
   $("#su-v").querySelector('[data-step="su-max"]').addEventListener("click", ev => { const b = ev.target.closest("[data-d]"); if (!b) return; F.max = Math.min(10, Math.max(1, F.max + +b.dataset.d)); if (+$("#su-overmax").value < F.max) $("#su-overmax").value = F.max; vSum(); touch("v"); });
-  ["su-first", "su-last", "su-over", "su-overmax"].forEach(id => $("#" + id).addEventListener("input", () => { vSum(); touch("v"); }));
+  $("#su-v").querySelector('[data-step="su-even"]').addEventListener("click", ev => { const b = ev.target.closest("[data-d]"); if (!b) return; F.even = Math.min(10, Math.max(1, (F.even || F.max) + +b.dataset.d)); vSum(); touch("v"); });
+  ["su-first", "su-last", "su-over", "su-overmax", "su-split"].forEach(id => $("#" + id).addEventListener("input", () => { vSum(); touch("v"); }));
   // Add, rename or remove a venue: on the Schedule tab, next to + Add tournament (Greg, Nov 28). Lanes are set on the Venues tab.
   let eid = ""; // the venue being renamed or removed
   let pending = []; // tournaments whose setup is resent after a rename
@@ -4208,7 +4222,7 @@ function wireSetup() {
     [["su-games", c.games], ["su-count", c.count]].forEach(([id, v]) => $("#" + id).querySelectorAll("[data-v]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.v === String(v))); if (id === "su-count") { b.disabled = +b.dataset.v > c.games; b.hidden = b.disabled; if (b.dataset.v === "3") b.textContent = c.games === 3 ? "All 3" : "Best 3"; } }));
     const x = live(), n = x.last - x.first + 1, sq = x.squads, om = x.openMins, later = sq.slice(1).map(t => CFG.opensAt(t, om) ? `${esc(t)} squad at ${CFG.opensAt(t, om)}` : null).filter(Boolean), fee = v => v == null ? "not set" : money(v);
     $("#su-sum").innerHTML = `<ul class="su-sumlist">
-      <li>${x.venueName ? (m => `<b>${m} lanes</b>${m < n ? ` (lanes ${CFG.downText(x)} out of service)` : ""} × ${x.max} = <b>${m * x.max} bowlers</b> per squad${x.overflow && x.overflowMax > x.max ? ` (up to ${m * x.overflowMax} when every lane is full)` : ""}.`)(CFG.order(x).length) : "<b>No venue picked yet.</b>"}</li>
+      <li>${x.venueName ? (L => { const m = L.length, seats = CFG.seats(x, L), full = L.reduce((t, k) => t + CFG.capAt(x, k), 0); return `<b>${m} lanes</b>${m < n ? ` (lanes ${CFG.downText(x)} out of service)` : ""} × ${CFG.split(x) ? `${x.max} on odd, ${x.even} on even` : x.max} = <b>${seats} bowlers</b> per squad${x.overflow && full > seats ? ` (up to ${full} when every lane is full)` : ""}.`; })(CFG.order(x)) : "<b>No venue picked yet.</b>"}</li>
       <li>${x.count < x.games ? `Bowl ${x.games} games, the best ${x.count} count (low game dropped).` : `Bowl ${x.games} games, all count.`}</li>
       <li>${sq.length} squad${sq.length === 1 ? "" : "s"}${sq.length ? ` (${sq.map(esc).join(", ")})` : ""}.${later.length ? ` Check-in opens for the ${later.join(", the ")}.` : ""}</li>
       <li>Entry fee ${fee(x.fee)}${sq.length > 1 ? `, re-entry ${fee(x.fee2)}` : ""} (Tour settings).</li></ul>`;
@@ -4424,7 +4438,7 @@ function wireDesk() {
     box.className = "panel dk-setup " + (ok ? "green" : pr.length ? "red" : "");
     box.innerHTML = `<h3>${ok ? "✓ Setup confirmed" : pr.length ? "Setup not ready" : "Confirm the setup before opening check-in"} · ${esc(ven)} · ${esc(longDate(e.date))}</h3>
       <dl><div><dt>Lanes</dt><dd>${c.first}–${c.last}, start lane ${c.dir === "down" ? c.last + " going down" : c.first + " going up"}${CFG.down(c).length ? `<br><span class="dk-warn">Out of service: ${esc(CFG.downText(c))}</span>` : ""}</dd></div>
-      <div><dt>Bowlers per lane</dt><dd>${c.max}${c.overflow && c.overflowMax > c.max ? ` (${c.overflowMax} when full)` : ""}</dd></div>
+      <div><dt>Bowlers per lane</dt><dd>${CFG.split(c) ? `${c.max} odd lanes, ${c.even} even lanes` : c.max}${c.overflow && c.overflowMax > Math.max(c.max, c.even || 0) ? ` (${c.overflowMax} when full)` : ""}</dd></div>
       <div><dt>Squads</dt><dd>${sq.length ? sq.map(esc).join(", ") : "None"}</dd></div>
       <div><dt>Games</dt><dd>${c.games} bowled, ${c.count < c.games ? `best ${c.count} count` : "all count"}</dd></div>
       <div><dt>Entry fee</dt><dd>${fee(c.fee)}</dd></div>${sq.length > 1 ? `<div><dt>Re-entry fee</dt><dd>${fee(c.fee2)}</dd></div>` : ""}</dl>
@@ -4451,7 +4465,7 @@ function wireDesk() {
       const seated = rs.filter(x => x !== r && x.paid && x.lane && others.includes(nm(x).toLowerCase())), anchor = seated.length ? CK.pair(seated[0].lane) : null;
       const here = rs.filter(x => x !== r && !skip(x) && FP.match(q, Object.assign({ nick: (allM.find(m => m.member === x.member) || {}).nick }, x))).sort((a, b) => (!!b.lane - !!a.lane) || (a.lane || 0) - (b.lane || 0)).map(x => {
         if (!(x.paid && x.lane)) return { v: x.member, name: nm(x), sub: "Checked in, not paid yet (no lane)" };
-        const o = x.lane % 2 ? x.lane + 1 : x.lane - 1, laneFull = r.lane !== x.lane && c[x.lane] >= cf.max, otherOk = o >= cf.first && o <= cf.last && (r.lane === o || c[o] < cf.max), full = laneFull && !otherOk, away = anchor != null && CK.pair(x.lane) !== anchor;
+        const o = x.lane % 2 ? x.lane + 1 : x.lane - 1, laneFull = r.lane !== x.lane && c[x.lane] >= CFG.lim(cf, x.lane), otherOk = o >= cf.first && o <= cf.last && (r.lane === o || c[o] < CFG.lim(cf, o)), full = laneFull && !otherOk, away = anchor != null && CK.pair(x.lane) !== anchor;
         return { v: x.member, name: nm(x), sub: `Lane ${x.lane}${away ? ` · not on lanes ${CK.pairName(anchor)}` : full ? " · pair full" : laneFull ? ` full · goes on lane ${o}` : ""}`, dis: full || away }; });
       const rest = !q ? [] : allM.filter(m => m.member !== r.member && !onSet.has(m.member) && !skip(m) && FP.match(q, m)).slice(0, 8).map(m => ({ v: m.member, name: nm(m), label: m.last ? `${m.last}, ${m.first}` : m.first, sub: `${SHEET.num(m.member) ? "#" + SHEET.num(m.member) + " · " : ""}${m.nick ? `goes by ${m.nick} · ` : ""}not checked in for this squad` }));
       return here.concat(rest).slice(0, q ? 8 : 12); };
@@ -4460,7 +4474,7 @@ function wireDesk() {
       return r => { const g = m.get(r); if (!g || g.size < 2) return ""; const lanes = [...new Set([...g].filter(x => x.lane).map(x => x.lane))].sort((a, b) => a - b), waiting = [...g].filter(x => !x.lane).length;
         return `Group of ${g.size}${lanes.length ? ` · lane${lanes.length > 1 ? "s" : ""} ${lanes.join(" & ")}` : ""}${waiting ? ` · ${waiting} waiting to pay` : ""}`; }; })();
     const owe = r => { const o = CK.owes(e, r, l); return o.known ? money(o.total) : `entry fee${o.extra ? " + " + money(o.extra) : ""}`; };
-    const cf = CFG.get(e), laneOpts = r => { const used = CK.usedPairs(l, r); return (r.lane && CFG.down(cf).includes(r.lane) ? `<option value="${r.lane}" selected disabled>Lane ${r.lane} (out of service)</option>` : "") + CFG.order(cf).map(n => `<option value="${n}" ${r.lane === n ? "selected" : ""} ${c[n] >= CFG.cap(cf) && r.lane !== n ? "disabled" : ""}>Lane ${n}${c[n] >= CFG.cap(cf) && r.lane !== n ? " (full)" : ""}${used.has(CK.pair(n)) ? " · repeat pair" : ""}</option>`).join(""); };
+    const cf = CFG.get(e), laneOpts = r => { const used = CK.usedPairs(l, r); return (r.lane && CFG.down(cf).includes(r.lane) ? `<option value="${r.lane}" selected disabled>Lane ${r.lane} (out of service)</option>` : "") + CFG.order(cf).map(n => `<option value="${n}" ${r.lane === n ? "selected" : ""} ${c[n] >= CFG.capAt(cf, n) && r.lane !== n ? "disabled" : ""}>Lane ${n}${c[n] >= CFG.capAt(cf, n) && r.lane !== n ? " (full)" : ""}${used.has(CK.pair(n)) ? " · repeat pair" : ""}</option>`).join(""); };
     const unpaid = rs.filter(r => !r.paid), paid = rs.filter(r => r.paid), feeSet = CFG.get(e).fee != null;
     const cash = paid.reduce((t, r) => t + CK.owes(e, r, l).total, 0), due = unpaid.reduce((t, r) => t + CK.owes(e, r, l).total, 0);
     const payBar = rs.length ? `<div class="dk-paybar${unpaid.length ? " warn" : ""}"><span><b>${unpaid.length ? `${unpaid.length} not paid` : "Everyone has paid"}</b>${unpaid.length ? ` · no lane and no scores until they pay${feeSet ? ` · ${money(due)} still due` : ""}` : ""}</span><span><b>${paid.length} paid</b>${feeSet ? ` · ${money(cash)} collected this squad` : ` · <a class="link-more" href="#setup">set the entry fee</a> to see totals`}</span></div>` : "";
@@ -4468,7 +4482,7 @@ function wireDesk() {
     const pairs = []; for (let n = cf.first; n <= cf.last; n++) { const p = CK.pair(n); let g = pairs.find(x => x.p === p); if (!g) pairs.push(g = { p, lanes: [] }); g.lanes.push(n); }
     const onLanes = pairs.reduce((t, g) => t + g.lanes.reduce((a, n) => a + c[n], 0), 0), used = pairs.filter(g => g.lanes.some(n => c[n])).length, cap = CFG.cap(cf);
     const laneRep = rs.length || sample ? `<div class="panel dk-lanes"><div class="dk-lanes-head"><b>Lane pairs</b><span>${onLanes} bowler${onLanes === 1 ? "" : "s"} on ${used} of ${pairs.length} pairs</span></div>
-      <div class="dk-lanes-grid" style="--cols:${(() => { const rows = Math.ceil(pairs.length / 10); return Math.ceil(pairs.length / rows); })()};--mcols:${pairs.length % 4 === 0 || pairs.length > 8 ? 4 : Math.min(pairs.length, 4)}">${pairs.map(g => { const t = g.lanes.reduce((a, n) => a + c[n], 0), full = g.lanes.every(n => c[n] >= cf.max), ov = CK.overLanes(e, l, sq), over = g.lanes.some(n => ov.lanes.includes(n));
+      <div class="dk-lanes-grid" style="--cols:${(() => { const rows = Math.ceil(pairs.length / 10); return Math.ceil(pairs.length / rows); })()};--mcols:${pairs.length % 4 === 0 || pairs.length > 8 ? 4 : Math.min(pairs.length, 4)}">${pairs.map(g => { const t = g.lanes.reduce((a, n) => a + c[n], 0), full = g.lanes.every(n => c[n] >= CFG.lim(cf, n)), ov = CK.overLanes(e, l, sq), over = g.lanes.some(n => ov.lanes.includes(n));
         return `<button type="button" class="dk-pair${t ? "" : " empty"}${over ? " over" : full ? " full" : ""}${F.pair === g.p ? " sel" : ""}" data-pair="${g.p}" ${t ? "" : "disabled"} aria-pressed="${F.pair === g.p}" title="${t ? `Show the bowlers on lanes ${g.lanes.join(" and ")}` : "No bowlers on this pair"}"><span class="dk-pair-l">${g.lanes.join("–")}</span><b>${t}</b><small>${t ? g.lanes.map(n => c[n]).join(" + ") : "empty"}</small>${g.lanes.some(n => CFG.down(cf).includes(n)) ? `<small class="dk-over">out of service</small>` : ""}${over ? `<small class="dk-over">over limit</small>` : ""}</button>`; }).join("")}</div>
 </div>` : "";
     const iss = CK.issues(e, sq), sqn = esc(CFG.normT(e.squads[sq])), shut = CK.locked(e, sq);
@@ -4484,7 +4498,7 @@ function wireDesk() {
         <div class="dk-who"><div class="dk-whomain"><b>${esc(r.first)} ${esc(r.last)}</b> ${r.paid ? "" : `<span class="tag dk-owe">Not paid · owes ${owe(r)}</span>`} ${r.sample ? `<span class="tag">Sample</span>` : ""} ${CK.reentry(e, r, l) ? `<span class="tag">Re-entry</span>` : ""} ${r.isNew ? `<span class="tag">New member</span>` : ""}
           <small>${SHEET.num(r.member) ? CK.tag(r) + " · " : ""}${r.avg ? `Avg ${r.avg} · Hdcp ${CK.rh(r)} · Bonus pins ${r.bonus || 0}` : `<b class="dk-need">Average not set yet</b>`}</small>
           <small>${r.via === "desk" ? "Checked in at the desk" : "Self check-in"}${r.friend ? ` · Wants to bowl with ${esc(CK.friends(r.friend).join(" and "))}` : ""}</small>${grp(r) ? `<small class="dk-grpline">${esc(grp(r))}</small>` : ""}
-          ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).lim} per lane. Move someone to another lane.</small>` : ""}
+          ${r.paid && r.lane && CK.overLanes(e, l, sq).lanes.includes(r.lane) ? `<small class="dk-warn">Lane ${r.lane} is over the Setup limit of ${CK.overLanes(e, l, sq).limOf(r.lane)} for that lane. Move someone to another lane.</small>` : ""}
           ${r.paid && r.lane && CFG.down(cf).includes(r.lane) ? `<small class="dk-warn">Lanes ${CK.pairName(CK.pair(r.lane))} are out of service. Move to another pair.</small>` : ""}
           ${CK.repeatOf(e, l, r, r.lane) ? `<small class="dk-warn">Repeat pair: already bowled lanes ${CK.pairName(CK.pair(r.lane))} in the ${esc(CK.repeatOf(e, l, r, r.lane))} squad. Move to another pair.</small>` : ""}</div>
           ${r.avg && !DKSET[r.member + ":" + r.squad] ? "" : ((d) => `<div class="dk-set" title="Needs setting before this bowler can bowl">
