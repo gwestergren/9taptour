@@ -452,7 +452,7 @@ function fixDates() {
 // One-time tidy-ups. Each runs on its own, so one failing never stops the site from reading or saving.
 // They run once per FIX_VER, and only one request at a time: two requests tidying at once (no lock) is how the Members
 // tab lost its Average column on Nov 28 (both removed "the City column", so the second one removed Average).
-const FIX_VER = 'fix-2026-12-02e';
+const FIX_VER = 'fix-2026-12-02f';
 function runFixes() {
   let lock = null;
   try {
@@ -963,12 +963,24 @@ function fixPayouts2() {
 }
 // Full Results rows + Progressive Pot rows (Jackpot Winners) for each date, and a Members row (names only) for bowlers not on it yet.
 function writePayouts(PAYOUTS) {
-  Object.keys(PAYOUTS).forEach(d => { const x = PAYOUTS[d], src = 'Tour payout sheet';
-    replaceWhere('Results', r => r['Date'] === d && !/finalize/i.test(String(r['Source'] || '')), x.rows.map(r => ({ 'Date': d, 'Place': r[0], 'Bowler': r[1], 'Handicap': r[2], 'Bonus pins': r[3], 'Total': r[4], 'Prize': r[5], 'Source': src })));
-    const have = readTab('Jackpot Winners').filter(r => r['Date'] === d && /progressive/i.test(r['Jackpot'] || '')).map(r => nameKey(r['Bowler']));
-    const add = x.prog.filter(([n]) => have.indexOf(nameKey(n)) < 0).map(([n, a]) => ({ 'Date': d, 'Bowler': n, 'Jackpot': 'Progressive Pot', 'Amount': a, 'Source': src }));
-    if (add.length) appendRows('Jackpot Winners', add); });
-  sortTab('Results');
+  // Results is rewritten in ONE write (Dec 2 fix): deleting row by row took over 6 minutes for 46 lists, so Google stopped it,
+  // it never marked itself done, and every run started over (rows kept vanishing and coming back).
+  const src = 'Tour payout sheet', rs = sheet('Results');
+  const h = ensureCols(rs, ['Date', 'Place', 'Bowler', 'Handicap', 'Bonus pins', 'Total', 'Prize', 'Source']), n = lastDataRow(rs, h.length) - 1;
+  const prev = n > 0 ? rs.getRange(2, 1, n, h.length).getValues() : [], di = h.indexOf('Date'), pi = h.indexOf('Place'), si = h.indexOf('Source');
+  const keep = prev.filter(r => !(PAYOUTS[isoV(r[di])] && !/finalize/i.test(String(r[si] || ''))));
+  const fresh = []; Object.keys(PAYOUTS).forEach(d => PAYOUTS[d].rows.forEach(r => fresh.push(toRow(h, { 'Date': d, 'Place': r[0], 'Bowler': r[1], 'Handicap': r[2], 'Bonus pins': r[3], 'Total': r[4], 'Prize': r[5], 'Source': src }))));
+  const pl = x => { const m = String(x == null ? '' : x).match(/\d+/); return m ? +m[0] : 9999; };
+  const all = keep.concat(fresh).sort((a, b) => isoV(a[di]) < isoV(b[di]) ? -1 : isoV(a[di]) > isoV(b[di]) ? 1 : pl(a[pi]) - pl(b[pi]));
+  if (all.length + 1 > rs.getMaxRows()) rs.insertRowsAfter(rs.getMaxRows(), all.length + 1 - rs.getMaxRows());
+  h.forEach((k, i) => { if (TEXT_COL.test(k) || TIME_COL.test(k)) rs.getRange(2, i + 1, Math.max(all.length, 1), 1).setNumberFormat('@'); });
+  if (all.length) rs.getRange(2, 1, all.length, h.length).setValues(all);
+  if (n > all.length) rs.getRange(all.length + 2, 1, n - all.length, h.length).clearContent();
+  // Progressive Pot rows go to Jackpot Winners in one append.
+  const J = readTab('Jackpot Winners'), jadd = [];
+  Object.keys(PAYOUTS).forEach(d => { const have = J.filter(r => r['Date'] === d && /progressive/i.test(r['Jackpot'] || '')).map(r => nameKey(r['Bowler']));
+    PAYOUTS[d].prog.filter(([n]) => have.indexOf(nameKey(n)) < 0).forEach(([n, a]) => jadd.push({ 'Date': d, 'Bowler': n, 'Jackpot': 'Progressive Pot', 'Amount': a, 'Source': src })); });
+  if (jadd.length) { appendRows('Jackpot Winners', jadd); sortTab('Jackpot Winners'); }
   // Bowlers not on Members yet get a row: first, last and full name only (average, member # and contact stay blank until Rob's list).
   const ms = sheet('Members'), M = readTab('Members'), known = new Set();
   M.forEach(r => { known.add(nameKey(r['Full name'])); String(r['Nickname'] || '').split(/\s*,\s*/).filter(Boolean).forEach(nk => known.add(nameKey(nk + ' ' + r['Last name']))); });
