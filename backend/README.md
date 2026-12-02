@@ -83,3 +83,10 @@ Finalize, nothing moves and you get an email listing it; the next month's run tr
 **How the website reads it:** when a page asks for Check-ins or Scores of a date whose year has an **Archive <year>** row in Settings,
 the script reads that file instead. Nothing to set up on the site. Archived days are read-only: check-ins, scores, Finalize and Reopen
 for them are refused. Don't rename the Settings row or delete the archive file; moving or renaming the file is fine.
+
+## One-time data fixes (Dec 2, 2026)
+
+When data has to go into the sheet from outside (payout lists, member averages, name fixes), it ships inside Code.gs as a
+one-time fix that runFixes runs once. Once runFixes shows **Completed**, the fix and its data are taken out of Code.gs again,
+so the script stays short. The Dec 2 cleanup removed all fixes up to then; the full file with that data is kept in the
+project files (backend/one-time-fixes). A bulk fix must write each tab in one go, never row by row, or Google stops it at 6 minutes.
