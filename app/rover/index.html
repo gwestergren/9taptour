@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>9-Tap Rover</title>
+<link rel="manifest" href="/app/rover/manifest.webmanifest">
+<meta name="theme-color" content="#0f2f38">
+<link rel="icon" href="/app/rover/icon-192.png">
+<link rel="apple-touch-icon" href="/app/rover/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rover">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* VOICE: a working tool for floor staff: calm, fast, nothing to read twice.
+   IDEA: the paper recap sheet a rover initials in red ink, turned into tap targets.
+   PICTURE: the lane pair itself: odd lane over even lane, games as boxes, a big keypad.
+   COLOUR and TYPE: Tour teal-navy bar, pin-neck red for actions, maple for "needs a look"; Big Shoulders for numbers, Public Sans for text.
+   LAYOUT: phone = list then pair; tablet = pairs beside the pair; wide (Surface) = pairs, pair and keypad side by side. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef2f1,#0b171b);--card:light-dark(#fff,#112329);--ink:light-dark(#10242a,#e6eeed);--mut:light-dark(#56686d,#93a6a9);
+  --line:light-dark(#d3dcdb,#233a40);--deep:#0f2f38;--deep2:#163e49;--on:#eef4f3;--on2:#a9c0c2;--red:light-dark(#c7362b,#ec5a4c);
+  --maple:light-dark(#8a5a00,#e3c286);--mapleBg:light-dark(#fbf0d9,#2d2614);--good:light-dark(#2f7d52,#5cb985);--goodBg:light-dark(#e3f2e9,#12301f);
+  --cur:light-dark(#fff4f2,#2a1714);--num:"Big Shoulders Display","Arial Narrow",sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Public Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body.big{font-size:18px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.top{position:sticky;top:0;z-index:20;background:var(--deep);color:var(--on);padding:calc(env(safe-area-inset-top) + 10px) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left))}
+.tr{display:flex;align-items:center;gap:12px}
+.logo{width:40px;height:40px;flex:none;border-radius:10px;background:var(--red);display:grid;place-items:center;font:900 26px/1 var(--num);color:#fff}
+.ev{flex:1}.ev b{display:block;font:800 22px/1.05 var(--num);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev span{font-size:13px;color:var(--on2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sync{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border-radius:22px;background:var(--deep2);font-size:13px;font-weight:600;white-space:nowrap}
+.sync i{width:10px;height:10px;border-radius:50%;background:#5cb985;flex:none}
+.sync.busy i{background:#e3c286;animation:p 1s infinite}.sync.off i{background:#ec5a4c}
+@keyframes p{50%{opacity:.3}}
+.gear{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--deep2)}
+.gear svg{width:22px;height:22px;fill:none;stroke:var(--on);stroke-width:2}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;padding:10px 0 12px}
+.seg{display:flex;background:var(--deep2);border-radius:12px;padding:3px;gap:2px}
+.seg button{min-height:42px;min-width:48px;padding:0 12px;border-radius:9px;color:var(--on2);font-weight:600;font-size:15px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--on);color:var(--deep)}
+.seg button small{display:block;font-size:10px;font-weight:600;line-height:1;margin-top:-2px;opacity:.75}
+.seg.games{flex:1 1 300px}.seg button{flex:1}
+@media(max-width:600px){.seg{width:100%}.seg button{padding:0 6px;min-width:0}}
+.app{display:grid;grid-template-columns:minmax(0,1fr);max-width:1500px;margin:0 auto}
+.pane{padding:14px max(14px,env(safe-area-inset-left)) 120px}
+body[data-v=pair] #list,body[data-v=board] #list,body[data-v=list] #detail{display:none}
+@media(min-width:760px){
+  .app{grid-template-columns:330px minmax(0,1fr)}
+  body[data-v] #list,body[data-v] #detail{display:block}
+  #list{border-right:1px solid var(--line);height:calc(100vh - var(--th,128px));overflow:auto;position:sticky;top:var(--th,128px)}
+  .back{display:none!important}
+}
+@media(min-width:1180px){.app.pad-on{grid-template-columns:320px minmax(0,1fr) 340px}}
+.prog{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600}
+.prog span{color:var(--mut);font-size:14px;font-weight:500}
+.bar{height:8px;border-radius:4px;background:var(--line);margin:8px 0 14px;overflow:hidden}.bar i{display:block;height:100%;background:var(--good);border-radius:4px;transition:width .3s}
+.filt{display:flex;gap:6px;margin-bottom:12px}
+.chip{min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pc{display:grid;grid-template-columns:76px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px;min-height:72px}
+.pc[aria-current=true]{border-color:var(--red);box-shadow:0 0 0 2px var(--red) inset}
+.pc .ln{font:800 30px/1 var(--num);white-space:nowrap}.pc .ln small{display:block;font:600 11px/1.2 "Public Sans";color:var(--mut);margin-top:3px}
+.pc .who{font-size:14px;color:var(--mut);line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.st{font-size:13px;font-weight:700;padding:5px 10px;border-radius:14px;white-space:nowrap;background:var(--bg);color:var(--mut)}
+.st.ok{background:var(--goodBg);color:var(--good)}.st.part{background:var(--cur);color:var(--red)}.st.flag{background:var(--mapleBg);color:var(--maple)}
+.mine{font-size:11px;font-weight:700;color:var(--red);display:block;margin-top:2px}
+.note{font-size:13px;color:var(--mut);margin:14px 2px}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:14px;padding:28px 20px;text-align:center;color:var(--mut)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+.btn{min-height:48px;padding:0 20px;border-radius:12px;font-weight:700;background:var(--red);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:700;color:var(--red);margin-bottom:4px}
+.ph{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ph h2{margin:0;font:800 clamp(34px,6vw,48px)/1 var(--num)}
+.ph p{margin:4px 0 0;color:var(--mut);font-size:14px}
+.lane{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;overflow:hidden}
+body.padopen #detail{padding-bottom:calc(var(--padh,420px) + 24px)}
+@media(min-width:1180px){body.padopen #detail{padding-bottom:120px}}
+.lh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line);font-weight:700}
+.lh span{font-size:13px;color:var(--mut);font-weight:500}
+.gh,.br{display:grid;grid-template-columns:minmax(0,1fr) repeat(var(--ng),64px) 76px;gap:6px;align-items:center;padding:0 14px}
+.gh{font-size:12px;color:var(--mut);font-weight:600;padding-top:8px;text-align:center}.gh :first-child{text-align:left}
+.gh .on{color:var(--red)}
+.br{padding-top:8px;padding-bottom:8px;border-top:1px solid var(--line)}.gh+.br{border-top:0}
+.nm b{display:block;font-size:16px;line-height:1.2}.nm span{font-size:13px;color:var(--mut);white-space:nowrap}
+.nm em{font-style:normal;font-size:11px;font-weight:700;color:var(--maple);background:var(--mapleBg);padding:1px 6px;border-radius:8px;margin-left:4px}
+.cell{height:52px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font:800 24px/1 var(--num);display:grid;place-items:center;position:relative}
+.cell.cur{border:2px solid var(--red);background:var(--cur)}
+.cell.sel{background:var(--red);color:#fff;border-color:var(--red)}
+.cell.low{background:var(--mapleBg);border-color:var(--maple);color:var(--maple)}
+.cell.drop{color:var(--mut);text-decoration:line-through;text-decoration-thickness:2px}
+.cell.lock::after{content:"";position:absolute;top:4px;right:5px;width:7px;height:7px;border-radius:50%;background:var(--good)}
+.cell .e{color:var(--mut);font-weight:700}
+.tot{text-align:right;font:800 24px/1 var(--num)}.tot small{display:block;font:500 11px/1.3 "Public Sans";color:var(--mut)}
+.warn{grid-column:1/-1;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--mapleBg);color:var(--maple);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:600}
+.warn button{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid currentColor;font-weight:700;font-size:13px}
+.warn.done{background:var(--goodBg);color:var(--good)}
+.conf{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.conf p{margin:0;font-size:14px;color:var(--mut)}.conf p b{color:var(--ink)}
+.conf.ok{background:var(--goodBg);border-color:transparent}.conf.ok p,.conf.ok p b{color:var(--good)}
+.lane{container-type:inline-size}
+@container (max-width:560px){
+  .gh{display:none}
+  .br{grid-template-columns:repeat(var(--ng),minmax(0,1fr)) 80px;padding-top:10px}
+  .br .nm{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+  .cell::before{content:attr(data-g);position:absolute;top:3px;left:6px;font:600 10px/1 "Public Sans";color:var(--mut)}
+  .cell.sel::before{color:#fff}
+}
+/* board */
+.bd{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.bd table{width:100%;border-collapse:collapse}
+.bd th{font-size:12px;color:var(--mut);text-align:right;padding:10px 8px;border-bottom:1px solid var(--line);font-weight:600}
+.bd td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:right;font-family:var(--mono);font-size:15px;white-space:nowrap}
+.bd th:nth-child(-n+2),.bd td:nth-child(-n+2){text-align:left}
+.bd td:first-child{font:800 20px/1 var(--num);width:44px;padding-left:14px}
+.bd td.n{font-family:"Public Sans";white-space:normal}.bd td.n b{display:block}.bd td.n span{font-size:12px;color:var(--mut)}
+.bd td.t{font:800 22px/1 var(--num);padding-right:14px}.bd s{color:var(--mut)}
+@media(max-width:600px){.bd .gc{display:none}.bd td.n span.gs{display:block}}
+@media(min-width:601px){.bd td.n span.gs{display:none}}
+/* keypad */
+.pad{visibility:hidden;position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--card);border-top:1px solid var(--line);box-shadow:0 -10px 30px rgba(0,0,0,.18);padding:12px max(14px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));transform:translateY(110%);transition:transform .2s}
+.pad.open{visibility:visible;transform:none}
+@media(min-width:760px){.pad{left:330px}}
+@media(min-width:1180px){.pad{position:sticky;top:var(--th,128px);height:calc(100vh - var(--th,128px));transform:none;box-shadow:none;border-top:0;border-left:1px solid var(--line);padding:16px;display:none}.pad.open{display:block}.app:not(.pad-on) .pad{display:none}}
+@media(prefers-reduced-motion:reduce){.pad,.bar i{transition:none}.sync.busy i{animation:none}}
+.pin{max-width:520px;margin:0 auto}
+.pt{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.pt b{display:block;font-size:17px}.pt span{font-size:13px;color:var(--mut)}
+.pt button{width:44px;height:44px;border-radius:50%;background:var(--bg);font-size:22px;flex:none}
+.disp{display:flex;align-items:center;justify-content:space-between;margin:10px 0;padding:6px 16px;border-radius:12px;background:var(--bg);min-height:72px}
+.disp b{font:900 56px/1 var(--num)}.disp span{font-size:13px;color:var(--mut);text-align:right}.disp.bad span{color:var(--red);font-weight:700}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.keys button{min-height:58px;border-radius:12px;background:var(--bg);font:800 30px/1 var(--num);border:1px solid var(--line)}
+.keys button:active{background:var(--line)}
+.keys .sv{grid-column:1/-1;background:var(--red);color:#fff;border:0;font:700 18px/1 "Public Sans";min-height:56px}
+.keys .k2{font:700 16px/1 "Public Sans"}
+@media(max-width:759px){.keys{gap:6px}.keys button{min-height:50px}.keys .sv{min-height:52px}.disp{min-height:56px;margin:8px 0}.disp b{font-size:44px}}
+@media(max-height:700px) and (max-width:759px){.keys button{min-height:44px}.keys .sv{min-height:48px}}
+/* settings + toast */
+.scrim{position:fixed;inset:0;background:rgba(5,15,18,.55);z-index:40;display:none}.scrim.open{display:block}
+.sheet{position:fixed;z-index:41;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--card);overflow:auto;padding:calc(env(safe-area-inset-top) + 16px) 20px 40px;transform:translateX(105%);transition:transform .2s}
+.sheet.open{transform:none}
+.sheet h2{margin:0;font:800 30px/1 var(--num)}
+.sheet h3{font-size:14px;margin:22px 0 8px}
+.sheet input[type=text],.sheet select{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.sheet .grid{display:flex;flex-wrap:wrap;gap:6px}
+.sheet .grid .chip{min-width:64px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
+.sw{width:56px;height:32px;border-radius:16px;background:var(--line);position:relative;flex:none}.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true]{background:var(--good)}.sw[aria-checked=true]::after{left:27px}
+.small{font-size:13px;color:var(--mut)}
+.toast{visibility:hidden;position:fixed;left:50%;bottom:24px;transform:translate(-50%,150%);z-index:50;background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 28px);transition:transform .2s;font-size:14px}
+.toast.open{visibility:visible;transform:translate(-50%,0)}.toast button{min-height:40px;padding:0 12px;border-radius:8px;font-weight:700;color:var(--red);background:var(--bg)}
+body.padopen .toast{bottom:auto;top:calc(var(--th,128px) + 10px);transform:translate(-50%,-300%)}body.padopen .toast.open{visibility:visible;transform:translate(-50%,0)}
+.sq-closed{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
+.sq-closed b{display:block;font-size:17px;margin-bottom:4px}
+.sq-closed p{margin:0 0 12px;color:var(--mut);font-size:14px}
+.demo{font-size:12px;color:var(--mut);margin:16px 2px 0}
+</style>
+</head>
+<body data-v="list">
+<header class="top" id="top">
+  <div class="tr">
+    <div class="logo" aria-hidden="true">9</div>
+    <div class="ev"><b id="evName">Hi Joy Bowl</b><span id="evSub">Port Orchard · Sun, Dec 6</span></div>
+    <button class="sync" id="sync" type="button" aria-live="polite"><i></i><span>Saved</span></button>
+    <button class="gear" id="gear" type="button" aria-label="Rover settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+  </div>
+  <div class="ctl">
+    <div class="seg" id="squads" role="group" aria-label="Squad"></div>
+    <div class="seg games" id="games" role="group" aria-label="Game"></div>
+  </div>
+</header>
+<div class="app" id="app">
+  <aside class="pane" id="list"></aside>
+  <main class="pane" id="detail"></main>
+  <div class="pad" id="pad" role="dialog" aria-label="Score keypad"></div>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet" id="sheet" role="dialog" aria-label="Rover settings"></aside>
+<div class="toast" id="toast" role="status"><span id="tmsg"></span><button type="button" id="tundo">Undo</button></div>
+<script>
+{
+const MEMBERS = `Neil Adamos|215|1
+Jeremy Adolphsen|174|0
+Leo Aguiling|192|0
+Mike Alagar|196|0
+Eric Alexander|184|0
+Robert Anderson|170|0
+Marilou Aninion|206|0
+Eric Arkoncel|203|0
+Ed Arneson|186|0
+Jaqua Arrington|197|0
+Troy Bailey|185|0
+Anthony Balane|179|0
+Irene Balane|177|0
+Jim Barrio|194|0
+Kahlee Barrio|166|3
+Shannon Barrio|200|0
+Joseph Benaso|197|1
+James Black|212|1
+Troy Breeding|200|0
+Mary Bridgman|191|0
+Magic Bristol|182|0
+Joel Brown|183|0
+Joshua Brown|206|0
+Nicholas Buchanan|178|0
+Eddie Burdsall|184|0
+Greg Burdsall|214|0
+Alex Cady|202|0
+Derrick Callao|202|0
+Jeremy Carnahan|181|0
+Marshall Carter|180|0
+Derek Chan|182|0
+Gavin Chan|183|0
+Mark Clark|186|0
+Charles Clarke|193|0
+Zac Clute|192|0
+Leroy Cofield|187|0
+Dale Coleman|190|1
+Beau Coy|183|0
+Mike Crowe|180|0
+Frank Cruz Jr.|198|0
+Walt Dalrymple|183|0
+Andrew Darr|206|0
+Charles Daughery Jr|203|0
+Dwayne Davis|191|0
+Freddie DeGuzman|205|2
+Collin Dionne|179|0
+Thomas Donahue|185|0
+Willy Downs|181|0
+Teddy Drake|177|0
+Adam Dreller|186|0
+Tim Dzierzanowski|192|0
+Dare Edosoman|208|0
+Terry Farr|164|0
+Tim Fierro|202|0
+Joe Fincher Jr.|209|0
+Troy Fischlin|182|0
+Calvin Fisher|200|0
+Chris Fly|192|0
+Austin Forrest|188|0
+Joseph Frank III|188|0
+Michelle Galdo|183|0
+Robert Galdo|170|0
+Oscar Gestoso|194|1
+Aron Golden|197|0
+Osvaldo Gonzales|177|0
+Yanis Green|221|1
+Yoel Green|202|0
+Chris Hale|200|0
+Dean Hale|202|0
+Brett Harrison|191|0
+John Hart|190|0
+Andrew Haugen|195|0
+Karl Helbich|191|0
+Michael Hendricks|186|0
+Kalym Henry|223|0
+Matthew Hert|194|0
+Ruta Hert|182|0
+Rob Hess|201|0
+Michael Hopfner|183|0
+Chuck Hufford|188|0
+Albert Huie|196|0
+William Hunter|191|0
+Samson Ibale|228|0
+Ron Jackson|171|0
+Tyler Jackson|184|1
+Dakota James|205|0
+Calvin Jones|189|0
+Ernie Jones|154|4
+Isaac Joseph|186|0
+Li'i Kalima-Marion|208|0
+Rick Kelley|197|0
+Paul Kelly|181|0
+David Kim|202|0
+Earl Kleist|210|0
+Ashley Kochel|174|0
+Kris Koepke|194|0
+Naomi Krissak|166|0
+Jeremy Lanouette|205|0
+Stephanie Lanouette|176|1
+Brian Lascala|172|0
+Dennis Latham|181|0
+Cesar Lim|202|0
+Rolando Liscano|183|1
+Alex Logsdon|190|0
+Clemencia Lopez|202|0
+Blake Lord-Witting|210|0
+Aaron San Luis|210|0
+Ben Madsen|192|3
+Rene Malicdan|174|0
+Bruce Mang|193|0
+Paul Mann|201|0
+Willie Manning Jr|175|0
+Chuck Marshall|190|0
+Chandra Martinez|178|0
+Greg Martinez|176|2
+Manuel Mason|190|0
+Marilyn Mateo|178|0
+Red Mateo|193|0
+Joe McDowell|204|0
+Oscar Mercado|199|0
+Luis Micheri|201|0
+Justin Miller|195|0
+Michael Miller|188|0
+James Mitchell|192|0
+Kevin Mock|195|1
+Leo Morzo|194|0
+Jamal Muhammad|206|0
+Jesse Nagler|173|0
+Alec Nelson|189|0
+Miles Nerona|212|0
+Tong Nguyen|203|0
+Steven Nolan|193|0
+Peter Novak|190|0
+Ken Osborne Sr.|179|0
+Cory Pagdilao|142|3
+Nicholas Pagdilao|171|0
+Jay Pannette|205|0
+Brandon Parker|182|0
+Chanyn Pauole|191|0
+Stephanie Perrine|210|0
+David Pettengill|176|0
+Young Pettengill|174|0
+Jacob Phillips|186|0
+Kim Pohlot|186|0
+William Poole|205|0
+Elmier Prado|221|0
+Jeffrey Price|178|0
+Jeremy Price|173|0
+Heather Reed|175|0
+Serina Reese|182|0
+Ty Richardson|198|0
+Joyce Roberts|206|0
+Dale Roberts Jr|162|0
+Tarry Rohr|206|0
+Rodd Roney|172|0
+Todd Roney|201|0
+Bob Rouse|184|0
+Librado Sabado|200|0
+Keo Sai|168|2
+Helen Salagan|185|0
+Leticia Salazar|163|0
+Rick Sandoval Jr|166|0
+Jon Schneider|200|0
+Leann Schroeder|198|0
+Lisa Seifert|194|0
+Brian Selck|206|0
+Johnny Seng|190|0
+Remi Serrano|191|0
+Skip Shear Jr|187|0
+Jesse Sherman|198|0
+Amy Silverhorn|174|0
+David Sims|204|0
+Jerry Smith|181|0
+Andy Snow|212|0
+Bill Sprinkle|180|0
+Adam Steen|170|4
+Eric Stevens|201|0
+David Suom|161|0
+Cliff Taimanglo|188|0
+Ruong Sa Tang|181|0
+Steve Taylor|171|0
+Huyen Thai|170|0
+Thang Duc Thai|180|0
+Ralph Thompson|185|2
+Kannha Tong|182|1
+Tina Tran|172|0
+Jessica Trinidad-Hill|190|0
+Will Twyman|191|0
+Margie Victor|164|0
+Vickie Victorio|209|0
+Sol Villena|200|0
+David Wade|185|0
+James Walters Jr|193|0
+Brian Ward|173|0
+`.trim().split("\n").map(l => { const [n, a, b] = l.split("|"); return { n, avg: +a, bo: +b }; });
+// Real events from the Tour's Schedule + Venues tabs. Squad sizes are demo (no real check-ins yet).
+const EVENTS = [
+  { id: "dec6", venue: "Hi Joy Bowl", city: "Port Orchard", day: "Sun, Dec 6", lanes: [1, 30], order: "down", odd: 3, even: 3, squads: ["10:00", "12:00", "2:00"], games: 4, count: 4, size: [42, 36, 30], tag: "next" },
+  { id: "nov29", venue: "Lucky Strike", city: "Lynnwood", day: "Sun, Nov 29", lanes: [1, 40], order: "up", odd: 3, even: 2, squads: ["11:00", "1:00", "3:00"], games: 4, count: 3, size: [55, 55, 55], tag: "3 + 2 per pair, best 3 of 4" }
+];
+const HC = { base: 220, pct: 90, low: 125 }; // Settings tab: Handicap base 220, 90%, lowest average 125
+const hcp = avg => Math.trunc((HC.base - Math.max(avg, HC.low)) * HC.pct / 100);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const $ = id => document.getElementById(id);
+const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const ld = (k, d) => { try { const v = JSON.parse(localStorage.getItem("rover-" + k)); return v == null ? d : v; } catch (_) { return d; } };
+const sv = (k, v) => { try { localStorage.setItem("rover-" + k, JSON.stringify(v)); } catch (_) {} };
+
+const S = { ev: ld("ev", 0), sq: 0, g: 0, v: "list", pair: null, sel: null, val: "", online: true, queue: 0, busy: false,
+  rover: ld("rover", ""), mine: ld("mine", null), only: false, big: ld("big", false), data: {}, undo: null };
+
+// Build each squad's lane pairs: members drawn in a fixed shuffle, odd lane filled to its limit, then the even lane.
+function pairsOf(ev) { const e = EVENTS[ev], out = []; for (let a = e.lanes[0]; a < e.lanes[1]; a += 2) out.push([a, a + 1]); return e.order === "down" ? out.reverse() : out; }
+function build(ev) {
+  const e = EVENTS[ev], r = rng(ev === 0 ? 1206 : 1129), pool = MEMBERS.slice().sort(() => r() - .5), pairs = pairsOf(ev);
+  let at = 0;
+  return e.squads.map((t, sq) => {
+    const per = e.odd + e.even, n = e.size[sq], P = [];
+    for (let i = 0; i * per < n; i++) {
+      const take = pool.slice(at, at + Math.min(per, n - i * per)); at += take.length;
+      P.push({ lanes: pairs[i], bw: take.map((m, k) => ({ id: ev + "-" + sq + "-" + i + "-" + k, n: m.n, avg: m.avg, bo: m.bo, hc: hcp(m.avg), lane: k < e.odd ? pairs[i][0] : pairs[i][1], g: Array(e.games).fill(null) })), ok: {}, dir: {} });
+    }
+    return { pairs: P, loaded: sq === 0 };
+  });
+}
+function demoScores(ev) { // demo: squad 1 has game 1 everywhere, game 2 on the first pairs
+  const sq = S.data[ev][0], r = rng(77 + ev);
+  sq.pairs.forEach((p, i) => p.bw.forEach(b => { [0, 1].forEach(g => { if (g === 1 && i >= Math.ceil(sq.pairs.length * .55)) return; let s = Math.round(b.avg + (r() + r() + r() - 1.5) * 38); b.g[g] = Math.max(95, Math.min(300, s)); }); }));
+  sq.pairs.forEach((p, i) => { p.ok[0] = true; if (i < Math.ceil(sq.pairs.length * .55) - 1) p.ok[1] = true; p.bw.forEach(b => [0, 1].forEach(g => { if (b.g[g] != null && b.g[g] <= b.avg - 40 && i % 2) p.dir[b.id + g] = true; })); });
+}
+function init(ev) { S.data[ev] = build(ev); demoScores(ev); }
+EVENTS.forEach((_, i) => init(i));
+
+const E = () => EVENTS[S.ev], SQ = () => S.data[S.ev][S.sq];
+const lbl = p => p.lanes[0] + "–" + p.lanes[1];
+const counted = b => { const e = E(), idx = b.g.map((x, i) => i).filter(i => b.g[i] != null).sort((x, y) => b.g[y] - b.g[x]); const use = idx.slice(0, e.count); return { use, drop: idx.slice(e.count), n: use.length, sum: use.reduce((s, i) => s + b.g[i], 0) }; };
+const total = b => { const c = counted(b); return { scr: c.sum, tot: c.sum + (b.hc + b.bo) * c.n, c }; };
+const low = b => b.g.map((s, i) => s != null && s <= b.avg - 40 ? i : -1).filter(i => i >= 0);
+const isMine = p => !S.mine || S.mine.includes(lbl(p));
+function status(p, g) {
+  const n = p.bw.filter(b => b.g[g] != null).length, fl = p.bw.some(b => b.g[g] != null && b.g[g] <= b.avg - 40 && !p.dir[b.id + g]);
+  if (p.ok[g]) return fl ? ["flag", "Done · check"] : ["ok", "Done ✓"];
+  if (!n) return ["", "Not started"];
+  if (n === p.bw.length) return fl ? ["flag", "All in · check"] : ["part", "All in · check"];
+  return fl ? ["flag", n + " of " + p.bw.length + " · check"] : ["part", n + " of " + p.bw.length];
+}
+
+function renderTop() {
+  const e = E();
+  $("evName").textContent = e.venue; $("evSub").textContent = e.city + " · " + e.day;
+  $("squads").innerHTML = e.squads.map((t, i) => `<button type="button" data-sq="${i}" aria-pressed="${i === S.sq}">${esc(t)}<small>Squad ${i + 1}</small></button>`).join("");
+  $("games").innerHTML = Array.from({ length: e.games }, (_, g) => `<button type="button" data-g="${g}" aria-pressed="${S.v !== "board" && g === S.g}">G${g + 1}<small>${SQ().loaded ? SQ().pairs.filter(p => p.ok[g]).length + "/" + SQ().pairs.length : "–"}</small></button>`).join("") + `<button type="button" data-g="board" aria-pressed="${S.v === "board"}">Board<small>Squad</small></button>`;
+  const s = $("sync"); s.className = "sync" + (!S.online ? " off" : S.busy ? " busy" : "");
+  s.querySelector("span").textContent = !S.online ? "Offline · " + S.queue + " waiting" : S.busy ? "Saving…" : "Saved";
+  requestAnimationFrame(() => document.documentElement.style.setProperty("--th", $("top").offsetHeight + "px"));
+}
+function renderList() {
+  const sq = SQ(), e = E();
+  if (!sq.loaded) { $("list").innerHTML = closedNote(); return; }
+  const ps = sq.pairs.filter(p => !S.only || isMine(p)), done = sq.pairs.filter(p => p.ok[S.g]).length;
+  $("list").innerHTML = `<div class="prog">Game ${S.g + 1} <span>${done} of ${sq.pairs.length} pairs done</span></div><div class="bar"><i style="width:${done / sq.pairs.length * 100}%"></i></div>
+  <div class="filt"><button class="chip" type="button" data-only="0" aria-pressed="${!S.only}">All pairs</button><button class="chip" type="button" data-only="1" aria-pressed="${S.only}">My pairs${S.mine ? " (" + S.mine.length + ")" : ""}</button></div>
+  ${ps.length ? ps.map(p => { const [c, t] = status(p, S.g); return `<button type="button" class="pc" data-pair="${sq.pairs.indexOf(p)}" aria-current="${S.pair === sq.pairs.indexOf(p) && S.v === "pair"}"><span class="ln">${lbl(p)}<small>${p.bw.filter(b => b.lane === p.lanes[0]).length} + ${p.bw.filter(b => b.lane === p.lanes[1]).length}</small></span><span class="who">${p.bw.map(b => esc(b.n.split(" ")[0])).join(", ")}${S.mine && isMine(p) ? '<span class="mine">My pair</span>' : ""}</span><span class="st ${c}">${t}</span></button>`; }).join("") : `<div class="empty"><b>No pairs picked</b>Choose your pairs in Settings.</div>`}
+  <p class="note">${sq.pairs.reduce((n, p) => n + p.bw.length, 0)} paid bowlers on ${sq.pairs.length} pairs. Lanes ${e.order === "down" ? "fill from the high end" : "fill from lane " + e.lanes[0]}; ${e.odd === e.even ? e.odd + " per lane" : e.odd + " on the odd lane, " + e.even + " on the even lane"}.</p>`;
+}
+function closedNote() {
+  return `<div class="sq-closed"><b>${esc(E().squads[S.sq])} squad isn't loaded yet</b><p>Check-in for this squad is still open at the Desk. Bowlers appear here when the Desk closes check-in, so nobody unpaid or unplaced shows up.</p><button class="btn ghost" type="button" data-load>Load now (demo)</button></div>`;
+}
+function renderDetail() {
+  const sq = SQ(), e = E();
+  if (!sq.loaded) { $("detail").innerHTML = closedNote(); return; }
+  if (S.v === "board") { $("detail").innerHTML = board(); return; }
+  if (S.pair == null) { $("detail").innerHTML = `<div class="empty" style="margin-top:8px"><b>Pick a lane pair</b>Tap a pair on the left to enter game ${S.g + 1} scores.</div>`; return; }
+  const p = sq.pairs[S.pair], g = S.g, all = p.bw.every(b => b.g[g] != null), lanes = [p.lanes[0], p.lanes[1]];
+  const rows = b => { const t = total(b), lo = low(b);
+    return `<div class="br"><div class="nm"><div><b>${esc(b.n)}</b></div><span>Avg ${b.avg} · Hdcp ${b.hc}${b.bo ? " + " + b.bo : ""}</span></div>
+    ${b.g.map((s, i) => `<button type="button" class="cell${i === g ? " cur" : ""}${S.sel && S.sel.id === b.id && S.sel.g === i ? " sel" : ""}${lo.includes(i) ? " low" : ""}${t.c.drop.includes(i) ? " drop" : ""}${p.ok[i] ? " lock" : ""}" data-b="${b.id}" data-gi="${i}" data-g="G${i + 1}" aria-label="${esc(b.n)} game ${i + 1}: ${s == null ? "empty" : s}">${s == null ? '<span class="e">–</span>' : s}</button>`).join("")}
+    <div class="tot">${t.tot || "–"}<small>${t.scr ? t.scr + " + " + (t.tot - t.scr) : "Total"}</small></div>
+    ${lo.map(i => `<div class="warn${p.dir[b.id + i] ? " done" : ""}"><span>Game ${i + 1}: ${b.g[i]} is 40+ under average. ${p.dir[b.id + i] ? "Floor Director told." : "Tell a Floor Director before the next game (rule 12a)."}</span>${p.dir[b.id + i] ? "" : `<button type="button" data-dir="${b.id + i}">Director told</button>`}</div>`).join("")}</div>`; };
+  $("detail").innerHTML = `<button class="back" type="button" data-back>‹ All pairs</button>
+  <div class="ph"><div><h2>Lanes ${lbl(p)}</h2><p>${esc(e.squads[S.sq])} squad · Game ${g + 1}${e.count < e.games ? " · best " + e.count + " of " + e.games + " count" : ""}</p></div>
+  <div class="seg" style="background:var(--card);border:1px solid var(--line)"><button type="button" data-step="-1" aria-label="Previous pair" style="color:var(--ink)">‹ Prev</button><button type="button" data-step="1" aria-label="Next pair" style="color:var(--ink)">Next ›</button></div></div>
+  ${lanes.map(L => `<section class="lane" style="--ng:${e.games}"><div class="lh">Lane ${L}<span>${p.bw.filter(b => b.lane === L).length} bowlers</span></div><div class="gh"><span>Bowler</span>${Array.from({ length: e.games }, (_, i) => `<span class="${i === g ? "on" : ""}">G${i + 1}</span>`).join("")}<span style="text-align:right">Total</span></div>${p.bw.filter(b => b.lane === L).map(rows).join("")}</section>`).join("")}
+  <div class="conf${p.ok[g] ? " ok" : ""}">${p.ok[g]
+    ? `<p><b>Game ${g + 1} done for lanes ${lbl(p)}</b> · checked by ${esc(S.rover || "this rover")}. It's on Standings and the TV.</p><button class="btn ghost" type="button" data-unlock>Fix a score</button>`
+    : `<p>${all ? `<b>All ${p.bw.length} scores in.</b> Check them against the recaps, then mark the game done.` : `<b>${p.bw.filter(b => b.g[g] != null).length} of ${p.bw.length}</b> scores in for game ${g + 1}. Each score saves as you enter it.`}</p><button class="btn" type="button" data-done ${all ? "" : "disabled"}>Game ${g + 1} done ✓</button>`}</div>
+  <p class="note">Total = counted games + handicap + bonus pins each game (${HC.pct}% of ${HC.base} minus average; set by the system, never typed). Bowlers move pairs together after game 2 but stay listed on their starting pair.</p>
+  <p class="demo">Mockup: names, averages, bonus pins, venue, lanes, squad times and the handicap rule are the Tour's real data. Who is on which pair, and the scores, are demo.</p>`;
+}
+function board() {
+  const sq = SQ(), e = E(), rows = [];
+  sq.pairs.forEach(p => p.bw.forEach(b => { const t = total(b); if (t.c.n) rows.push({ b, p, t }); }));
+  rows.sort((a, c) => c.t.tot - a.t.tot || c.t.c.n - a.t.c.n);
+  if (!rows.length) return `<div class="empty"><b>No scores yet</b>Standings fill in as rovers enter scores.</div>`;
+  return `<button class="back" type="button" data-back>‹ All pairs</button><div class="ph"><div><h2>${esc(e.squads[S.sq])} squad</h2><p>Live order for this squad · ${rows.length} bowlers with scores${e.count < e.games ? " · lowest game drops after game " + e.games : ""}</p></div></div>
+  <div class="bd"><table><thead><tr><th>#</th><th>Bowler</th>${Array.from({ length: e.games }, (_, i) => `<th class="gc">G${i + 1}</th>`).join("")}<th>Total</th></tr></thead><tbody>
+  ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="n"><b>${esc(r.b.n)}</b><span>Lanes ${lbl(r.p)} · Hdcp ${r.b.hc}${r.b.bo ? " + " + r.b.bo : ""}</span><span class="gs">${r.b.g.map((s, k) => s == null ? "–" : r.t.c.drop.includes(k) ? "<s>" + s + "</s>" : s).join(" · ")}</span></td>${r.b.g.map((s, k) => `<td class="gc">${s == null ? "–" : r.t.c.drop.includes(k) ? "<s>" + s + "</s>" : s}</td>`).join("")}<td class="t">${r.t.tot}</td></tr>`).join("")}
+  </tbody></table></div><p class="note">The full Standings page and the TV board use these same numbers.</p>`;
+}
+function bowler(id) { for (const p of SQ().pairs) { const b = p.bw.find(x => x.id === id); if (b) return { p, b }; } return null; }
+function renderPad() {
+  const pad = $("pad"), app = $("app"), open = !!S.sel && S.v === "pair";
+  pad.classList.toggle("open", open); app.classList.toggle("pad-on", open); document.body.classList.toggle("padopen", open);
+  if (!open) { pad.innerHTML = ""; return; }
+  const { b } = bowler(S.sel.id), v = S.val, bad = v !== "" && +v > 300;
+  pad.innerHTML = `<div class="pin"><div class="pt"><div><b>${esc(b.n)}</b><span>Game ${S.sel.g + 1} · Avg ${b.avg} · Lane ${b.lane}</span></div><button type="button" data-close aria-label="Close keypad">×</button></div>
+  <div class="disp${bad ? " bad" : ""}"><b>${v === "" ? (b.g[S.sel.g] ?? "–") : esc(v)}</b><span>${bad ? "Highest game is 300" : v === "" ? (b.g[S.sel.g] != null ? "Type to change" : "Type the score") : v.length === 3 && +v <= b.avg - 40 ? "40+ under average" : "Tap Save or 3 digits"}</span></div>
+  <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-k="${n}">${n}</button>`).join("")}<button type="button" class="k2" data-k="clr">Clear</button><button type="button" data-k="0">0</button><button type="button" class="k2" data-k="del" aria-label="Delete last digit">⌫</button>
+  <button type="button" class="sv" data-k="save" ${v === "" || bad ? "disabled" : ""}>Save & next bowler</button></div></div>`;
+}
+function render() { document.body.dataset.v = S.v; document.body.classList.toggle("big", !!S.big); renderTop(); renderList(); renderDetail(); renderPad(); keepVisible(); }
+function keepVisible() { // the selected box never hides under the keypad
+  if (!S.sel) return; const pad = $("pad"), c = document.querySelector(".cell.sel"); if (!c) return;
+  requestAnimationFrame(() => { const ph = innerWidth < 1180 ? pad.offsetHeight : 0; document.documentElement.style.setProperty("--padh", ph + "px");
+    const r = c.getBoundingClientRect(), top = $("top").offsetHeight, bottom = innerHeight - ph;
+    if (r.top < top + 8 || r.bottom > bottom - 8) window.scrollBy({ top: r.top - top - Math.max(16, (bottom - top - r.height) / 2), behavior: "instant" }); }); }
+
+// Saving: each score goes out on its own; with no Wi-Fi it waits in the phone and sends itself when Wi-Fi is back.
+let st;
+function push() { if (!S.online) { S.queue++; renderTop(); return; } S.busy = true; renderTop(); clearTimeout(st); st = setTimeout(() => { S.busy = false; S.queue = 0; renderTop(); }, 700); }
+function toast(msg, undo) { $("tmsg").textContent = msg; $("tundo").hidden = !undo; S.undo = undo; const t = $("toast"); t.classList.add("open"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("open"), 4000); }
+function setScore(b, g, s) {
+  const was = b.g[g]; b.g[g] = s; push();
+  toast((s == null ? "Cleared " : "Saved " + s + " for ") + b.n.split(" ")[0] + " · game " + (g + 1), () => { b.g[g] = was; push(); render(); });
+}
+function save() {
+  const v = S.val; if (v === "" || +v > 300) return;
+  const { p, b } = bowler(S.sel.id), g = S.sel.g; setScore(b, g, +v); S.val = "";
+  if (p.ok[g]) { S.sel = null; render(); return; }
+  const order = p.bw, i = order.indexOf(b), nx = order.slice(i + 1).concat(order.slice(0, i)).find(x => x.g[g] == null);
+  S.sel = nx ? { id: nx.id, g } : null; render();
+}
+function key(k) {
+  if (k === "save") return save();
+  if (k === "del") S.val = S.val.slice(0, -1); else if (k === "clr") { if (S.val === "") { const { b } = bowler(S.sel.id); if (b.g[S.sel.g] != null) { setScore(b, S.sel.g, null); S.val = ""; return render(); } } S.val = ""; }
+  else if (S.val.length < 3) S.val = (S.val + k).replace(/^0+(?=\d)/, "");
+  renderPad(); renderDetailCells();
+  if (S.val.length === 3 && +S.val <= 300) setTimeout(save, 180);
+}
+function renderDetailCells() { /* keypad display only; cells redraw on save */ }
+
+document.addEventListener("click", ev => {
+  const t = ev.target.closest("button"); if (!t) { if (ev.target.id === "scrim") closeSheet(); return; }
+  const d = t.dataset;
+  if (d.sq != null) { S.sq = +d.sq; S.pair = null; S.sel = null; if (S.v === "pair") S.v = "list"; }
+  else if (d.g === "board") { S.v = "board"; S.sel = null; }
+  else if (d.g != null && !d.b) { S.g = +d.g; S.sel = null; if (S.v === "board") S.v = S.pair != null ? "pair" : "list"; }
+  else if (d.pair != null) { S.pair = +d.pair; S.v = "pair"; S.sel = null; window.scrollTo(0, 0); }
+  else if (d.back != null) { S.v = "list"; S.sel = null; }
+  else if (d.only != null) S.only = d.only === "1";
+  else if (d.b) { const { p } = bowler(d.b), gi = +d.gi; if (p.ok[gi]) { toast("Game " + (gi + 1) + " is marked done. Tap Fix a score to change it."); if (gi !== S.g) { S.g = gi; } render(); return; } S.g = gi; S.sel = { id: d.b, g: gi }; S.val = ""; }
+  else if (d.k) return key(d.k);
+  else if (d.close != null) { S.sel = null; S.val = ""; }
+  else if (d.dir) { SQ().pairs[S.pair].dir[d.dir] = true; push(); }
+  else if (d.done != null) { const p = SQ().pairs[S.pair]; p.ok[S.g] = true; S.sel = null; push(); toast("Lanes " + lbl(p) + " game " + (S.g + 1) + " done"); const nx = SQ().pairs.findIndex((q, i) => i > S.pair && isMine(q) && !q.ok[S.g]); if (nx >= 0 && innerWidth >= 760) S.pair = nx; }
+  else if (d.unlock != null) { SQ().pairs[S.pair].ok[S.g] = false; push(); }
+  else if (d.step) { const n = SQ().pairs.length; S.pair = (S.pair + +d.step + n) % n; S.sel = null; }
+  else if (d.load != null) { SQ().loaded = true; toast("Squad loaded from the Desk"); }
+  else if (t.id === "gear") return openSheet();
+  else if (t.id === "sync") { toast(S.online ? "Every score is saved to the Tour's data." : S.queue + (S.queue === 1 ? " score is" : " scores are") + " saved on this device and will send when Wi-Fi is back."); return; }
+  else if (t.id === "tundo") { if (S.undo) S.undo(); S.undo = null; $("toast").classList.remove("open"); return; }
+  else if (d.set) return setting(d.set, t);
+  else return;
+  render();
+});
+document.addEventListener("keydown", ev => {
+  if ($("sheet").classList.contains("open")) { if (ev.key === "Escape") closeSheet(); return; }
+  if (!S.sel || ev.target.matches("input,select")) return;
+  if (/^\d$/.test(ev.key)) key(ev.key); else if (ev.key === "Backspace") key("del"); else if (ev.key === "Enter") key("save"); else if (ev.key === "Escape") { S.sel = null; S.val = ""; render(); }
+});
+
+function openSheet() {
+  const e = E(), all = pairsOf(S.ev).filter(pr => S.data[S.ev].some(q => q.pairs.some(p => p.lanes[0] === pr[0])));
+  $("sheet").innerHTML = `<div class="row"><h2>Rover</h2><button class="gear" type="button" data-set="close" aria-label="Close settings" style="background:var(--bg)">×</button></div>
+  <h3><label for="rv">Your name</label></h3><input type="text" id="rv" value="${esc(S.rover)}" placeholder="Shown when you mark a game done" autocomplete="name">
+  <h3>My lane pairs</h3><p class="small" style="margin-top:0">Pick the pairs you walk. "My pairs" on the list shows only these. Leave all off to cover every pair.</p>
+  <div class="grid">${all.map(pr => { const l = pr[0] + "–" + pr[1]; return `<button class="chip" type="button" data-set="pair" data-l="${l}" aria-pressed="${!!S.mine && S.mine.includes(l)}">${l}</button>`; }).join("")}</div>
+  <h3>Screen</h3>
+  <div class="row"><span>Bigger text</span><button class="sw" type="button" role="switch" data-set="big" aria-checked="${!!S.big}" aria-label="Bigger text"></button></div>
+  <h3>Try it (demo only)</h3>
+  <div class="row"><span>Lose Wi-Fi</span><button class="sw" type="button" role="switch" data-set="wifi" aria-checked="${!S.online}" aria-label="Lose Wi-Fi"></button></div>
+  <p class="small">Scores keep saving on the device and send themselves when Wi-Fi is back.</p>
+  <label class="small" for="evp" style="display:block;margin:12px 0 6px">Tournament</label>
+  <select id="evp">${EVENTS.map((x, i) => `<option value="${i}" ${i === S.ev ? "selected" : ""}>${esc(x.day + " · " + x.venue + " · " + x.tag)}</option>`).join("")}</select>
+  <div style="margin-top:14px"><button class="btn ghost" type="button" data-set="reset">Reset demo scores</button></div>
+  <h3>About this mockup</h3><p class="small">Built from the Tour's real data: members, averages, bonus pins, the Dec 6 and Nov 29 venues, lanes, squad times, games that count and the handicap rule (${HC.pct}% of ${HC.base} minus average, lowest average ${HC.low}). Lane assignments and scores are demo until real check-ins exist. On the real app the rover signs in with their staff login, and scores go to the Scores tab that Standings and the TV read.</p>`;
+  $("sheet").classList.add("open"); $("scrim").classList.add("open"); $("sheet").querySelector("button").focus();
+  $("rv").oninput = e2 => { S.rover = e2.target.value.trim(); sv("rover", S.rover); };
+  $("evp").onchange = e2 => { S.ev = +e2.target.value; sv("ev", S.ev); S.sq = 0; S.g = 0; S.pair = null; S.sel = null; S.v = "list"; S.mine = null; sv("mine", null); closeSheet(); render(); };
+}
+function closeSheet() { $("sheet").classList.remove("open"); $("scrim").classList.remove("open"); render(); }
+function setting(k, t) {
+  if (k === "close") return closeSheet();
+  if (k === "pair") { const l = t.dataset.l, m = new Set(S.mine || []); m.has(l) ? m.delete(l) : m.add(l); S.mine = m.size ? [...m] : null; sv("mine", S.mine); if (!S.mine) S.only = false; t.setAttribute("aria-pressed", m.has(l)); }
+  if (k === "big") { S.big = !S.big; sv("big", S.big); t.setAttribute("aria-checked", S.big); }
+  if (k === "wifi") { S.online = !S.online; t.setAttribute("aria-checked", !S.online); if (S.online && S.queue) { toast("Wi-Fi back · sending " + S.queue + (S.queue === 1 ? " score" : " scores")); push(); } }
+  if (k === "reset") { init(S.ev); S.pair = null; S.sel = null; S.v = "list"; toast("Demo scores reset"); return closeSheet(); }
+  render();
+}
+$("scrim").addEventListener("click", closeSheet);
+addEventListener("resize", () => document.documentElement.style.setProperty("--th", $("top").offsetHeight + "px"));
+if (S.ev >= EVENTS.length) S.ev = 0;
+render();
+}
+</script>
+<script>if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) navigator.serviceWorker.register("/app/rover/sw.js", { scope: "/app/rover/" }).catch(() => {});</script>
+</body>
+</html>

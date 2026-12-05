@@ -1,0 +1,32 @@
+{
+  "name": "9-Tap Rover",
+  "short_name": "Rover",
+  "description": "Rover score entry for 9-Tap Tour staff (mockup).",
+  "id": "/app/rover/",
+  "start_url": "/app/rover/",
+  "scope": "/app/rover/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f2f38",
+  "theme_color": "#0f2f38",
+  "icons": [
+    {
+      "src": "/app/rover/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/rover/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/rover/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

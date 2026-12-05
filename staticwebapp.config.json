@@ -30,10 +30,14 @@
       "/staff",
       "/img/*",
       "/docs/*",
-      "/newsletters/*"
+      "/newsletters/*",
+      "/app/*"
     ]
   },
   "globalHeaders": {
     "Cache-Control": "no-cache"
+  },
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json"
   }
 }
