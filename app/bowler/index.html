@@ -359,7 +359,227 @@ Sol Villena|200|0
 David Wade|185|0
 James Walters Jr|193|0
 Brian Ward|173|0
-`.trim().split("\n").map(l => { const [n, a, b] = l.split("|"); return { n, avg: +a, bo: +b }; });
+Greg Westergren|196|0
+Andrey Williams|171|2
+Crisanta Williams|152|1
+Montana Xaysana|195|0
+Yabsira Yoseph|175|0
+Seth Ziolkowski|182|0
+Evan Adkins||
+Erik Akioka||
+Miguel Alagar||
+Princess Alot||
+Jodi Alto||
+Chris Andreula||
+Will Andrews||
+Malou Aninion||
+Joni Armstrong||
+David Arnold||
+Recardo Ashton||
+Ty Atkinson||
+John Autry||
+Danny Babauta||
+Jason Bairos||
+Aethan Balane||
+Curtis Baskett||
+Mario Batang||
+Nicki Beaudry||
+Don Becker||
+Patricia Beed||
+Ed Berg Jr||
+Bob Berryman||
+Rob Blaisdell||
+Todd Bleakmore||
+Devin Bo||
+Elan Boynes-Page||
+Randell Brasher||
+Bobby Braxton||
+John Bristol||
+Jarad Burdine||
+Jay Burdine||
+Kenny Burnside||
+Paul Butorajac||
+Paula Cady||
+Kevin Cato||
+Kevin Chaffee||
+Tiger Chang||
+Andrew Charles||
+DeeDee Clark||
+Devis Compton||
+Lee Conerly||
+Ruben Cortinas||
+Tristan Curtis||
+Blake Darr||
+Nelson Davis||
+Mike Diaz||
+Kadie Dicken||
+Jack Dompier||
+Shawn Donahue||
+Larry Dunson||
+Rob Emanuele||
+James Federe||
+Brittany Fenwick||
+Camron Figg||
+James Ford||
+Joe Frank Jr||
+Andrew Fuller||
+Ayden Gallup||
+Bien Garcia||
+Jennifer Gilitiuk||
+Ruben Gonzales||
+Monique Graham||
+Dan Grass||
+Freddie de Guzman||
+Jenn Hall||
+Shane Hall||
+Adam Hamlet||
+Mike Hammersmith||
+Scott Hammersmith||
+Douglas Hanson||
+Marcus Harden||
+Lewis Harley||
+Todd Heath||
+Greg Heffelfinger||
+Bill Henry||
+Drake Heuer||
+Dyson Hindberg||
+Jason Hitchcock||
+Will Houghtaling||
+Steve Howell||
+Jason Hummell||
+Scott Ibach||
+Raymond Inocentes Sr||
+Jenn Jacobs||
+Bria Johnson||
+Dietrich Jones||
+Earnest Jones||
+Armstrong Joni||
+Markus Joseph||
+David Kearney||
+Korby Kencayd||
+Zach Kober||
+Zachary Kober||
+Joshua Koontz||
+Nathan Koprek||
+Evelyn Kraft||
+Aidan Kreider||
+Donnie Krissak||
+Brian Kuykendall||
+Billy Lane||
+Erika Langmeyer||
+Jason Laye||
+Joshua Lee||
+Lance Leyes||
+Francis Limpo||
+Dean Lindley||
+Mharbhee Lomboy-Limpo||
+Blake Lord-Wittig||
+Chad Lucero||
+Kyle Lutz||
+Matthew Maggard||
+Tuesday Malicdan||
+Brendon Mareson||
+Ryan Markle||
+Tahjei Materne||
+Kathy Matthews||
+Jeff McDonald||
+Jennifer McIntosh||
+Jesse McReynolds||
+Chace McSherry||
+Cody Meier||
+Jamas Middleton||
+Cameron Miller||
+Matthew Miller||
+Crystal Morrell||
+Tracy Morrow||
+Don Moseng||
+Zach Mudd||
+Rich Mulryan||
+Nick Mundt||
+Ericson Natividad||
+Jamie Nazario||
+Edmond Nera||
+Jenny Nguyen||
+Jimmy Nguyen||
+Kyle Nichols||
+Jason Nicks||
+Kevin Ohlheiser||
+Ken Opilun||
+Alfredo Oriza||
+Ken Osborne Jr||
+Jason Parker||
+Pete Perez||
+Penne Perry||
+Joey Pesner||
+Brian Peters||
+Joe Phinazee||
+Mark Pierovich||
+David Pinto||
+Richard Pishner||
+Elwood Prado||
+Michi Price||
+Michael Pruitt||
+Ann Rane||
+Richard Reeff||
+Mary Reifel||
+Andrew Rein||
+Angelo Remon||
+Jordan Reyes||
+Donnie Roberts||
+Hans Rohr||
+Irvin Rollins||
+Kelly Ros||
+Brian Ruckledge||
+Philip Rudio||
+Ponciano Rudio||
+Librado 'JR' Sabado||
+Jamie Sandige||
+Brett Schaaf||
+Heather Schaaf||
+Gloria Schoenwald||
+Bill Schroeder||
+Brett Scott||
+Brett Scott Jr||
+Remigio Serrano||
+Derek Shields||
+James Sims||
+Pam Sims||
+Joe Slattery||
+Jessica Smith||
+July Soun||
+Sean Spraggins||
+Samantha Steele||
+Zach Strong||
+Maria Stuckey||
+Melvin Swagerty||
+Ruong Tang||
+Stan Tappe||
+Adam Taylor||
+Kakkada Tho||
+Kare Tong||
+Kris Tong||
+Todd Torell||
+Wilson Trace||
+Joe Trinka||
+Thomas Truong||
+Edwin Tuttle||
+Dan Vance||
+Amy VanWambeck||
+Charles Veloni||
+Louie Vinluan||
+Denice Walters||
+Travis Washington||
+Kelly Wells||
+Tom Welt||
+Nathan Westfall||
+Gene Wheeler||
+Saquin White||
+Becky Whitney||
+Alyssa Wight||
+Curtis Wikel||
+Kyree Williams||
+`.trim().split("\n").map(l => { const [n, a, b] = l.split("|"); return { n, avg: a ? +a : null, bo: +b || 0 }; });
+const avgTxt = x => x.avg == null ? "No average yet" : "Avg " + x.avg;
 // Real: Settings tab (fees, check-in minutes, handicap), Schedule + Venues tabs (Dec 6 and Dec 13).
 const SET = { fee: 89, fee2: 79, openMins: 30, base: 220, pct: 90, low: 125, jackpotFee: 4 };
 const NEXT = { date: "Sun, Dec 6", iso: "2026-12-06", venue: "Hi Joy Bowl", city: "Port Orchard", addr: "1011 Bethel Ave, Port Orchard", phone: "360-876-8111", squads: ["10:00 AM", "12:00 PM", "2:00 PM"], games: 4, count: 4 };
@@ -378,7 +598,7 @@ const sv = (k, v) => { try { localStorage.setItem("tourapp-" + k, JSON.stringify
 const S = { prof: ld("prof", {}), cardForm: null, payNow: null, me: ld("me", "Stephanie Lanouette"), step: null, q: "", tab: "home", day: ld("day", true), ck: null, prog: true, jack: true, sqPick: 0, withQ: "", withs: [], live: 2, alerts: ld("alerts", { open: true, lane: true, scores: true, final: true }), story: false, pending: null };
 if (S.me === "") S.me = null;
 
-function who() { const m = MEMBERS.find(x => x.n === S.me) || { n: S.me, avg: 180, bo: 0 }; return Object.assign({ hc: hcp(m.avg) }, m); }
+function who() { const m = MEMBERS.find(x => x.n === S.me) || { n: S.me, avg: 180, bo: 0 }; return Object.assign({ hc: m.avg == null ? null : hcp(m.avg) }, m); }
 function cashes(n) {
   const out = []; Object.keys(D.PS).sort().reverse().forEach(d => D.PS[d].forEach(r => { if (r[1] === n) out.push({ d, place: r[0], hc: r[2], bo: r[3], series: r[4], prize: r[5], where: D.V[d] || "" }); }));
   return out;
@@ -392,9 +612,9 @@ const avatar = (n, cls = "av") => S.prof[n] && S.prof[n].photo ? `<span class="$
 
 // Demo squad for Live: real members around you, scores are demo.
 function squad() {
-  const me = who(), r = rng(1206), pool = MEMBERS.filter(m => m.n !== me.n).sort(() => r() - .5).slice(0, 41);
-  const all = [Object.assign({}, me, { me: true })].concat(pool).map(m => Object.assign({ hc: hcp(m.avg) }, m));
-  const r2 = rng(99); all.forEach(b => { b.g = [0, 1, 2, 3].map(() => Math.max(110, Math.min(300, Math.round(b.avg + (r2() + r2() + r2() - 1.5) * 40)))); });
+  const me = who(), r = rng(1206), pool = MEMBERS.filter(m => m.n !== me.n && m.avg != null).sort(() => r() - .5).slice(0, 41);
+  const all = [Object.assign({}, me, { me: true })].concat(pool).map(m => Object.assign({ hc: m.avg == null ? 0 : hcp(m.avg) }, m));
+  const r2 = rng(99); all.forEach(b => { b.g = [0, 1, 2, 3].map(() => Math.max(110, Math.min(300, Math.round((b.avg ?? 180) + (r2() + r2() + r2() - 1.5) * 40)))); });
   return all;
 }
 const SQUAD = { list: null };
@@ -458,10 +678,10 @@ function checkin() {
   </div><div>
   <h3>Bowl with friends <span class="mut small">(up to 2)</span></h3>
   <input class="in" id="withq" type="search" placeholder="Type a name" autocomplete="off" value="${esc(S.withQ)}" ${S.withs.length >= 2 ? "disabled" : ""} aria-label="Bowl with">
-  ${sugg.length ? `<div class="sug">${sugg.map(x => `<button type="button" data-with="${esc(x.n)}">${esc(x.n)}<span>Avg ${x.avg}</span></button>`).join("")}</div>` : ""}
+  ${sugg.length ? `<div class="sug">${sugg.map(x => `<button type="button" data-with="${esc(x.n)}">${esc(x.n)}<span>${avgTxt(x)}</span></button>`).join("")}</div>` : ""}
   <div class="chips">${S.withs.map(n => `<span class="chip">${esc(n)}<button type="button" data-unwith="${esc(n)}" aria-label="Remove ${esc(n)}">×</button></span>`).join("")}</div>
   <p class="small mut">We'll put you on the same lane if there's room, otherwise the other lane of the same pair.</p>
-  <div class="card"><div class="row"><div class="m"><b>Your average ${m.avg}</b><span>Handicap ${m.hc} a game${m.bo ? " + " + m.bo + (m.bo === 1 ? " bonus pin" : " bonus pins") : ""} · set by the Tour</span></div></div>
+  <div class="card"><div class="row"><div class="m">${m.avg == null ? `<b>No Tour average yet</b><span>The desk sets it from your league (book) average plus 20 pins (rule 13) before you bowl` : `<b>Your average ${m.avg}</b><span>Handicap ${m.hc} a game`}${m.bo ? " + " + m.bo + (m.bo === 1 ? " bonus pin" : " bonus pins") : ""} · set by the Tour</span></div></div>
   ${P(m.n).card ? `<div role="radiogroup" aria-label="How to pay" style="margin-top:12px"><button type="button" class="opt radio" role="radio" data-paynow="1" aria-checked="${payNow()}"><span class="box"></span><span class="m"><b>Pay now · ${esc(P(m.n).card.brand)} •••• ${esc(P(m.n).card.last4)}</b><span>Get your lane right away</span></span></button><button type="button" class="opt radio" role="radio" data-paynow="0" aria-checked="${!payNow()}"><span class="box"></span><span class="m"><b>Pay at the desk</b><span>Cash, check or card at the table</span></span></button></div>` : ""}
   <div class="sum"><span>${P(m.n).card && payNow() ? "Charge my card" : "Pay at the desk"}</span><b>${money(due)}</b></div>
   <button class="btn wide" type="button" data-submit>${P(m.n).card && payNow() ? "Pay " + money(due) + " and check in" : "Check me in"}</button>
@@ -477,7 +697,7 @@ function liveView() {
   return h + `<main><div class="cols"><div><div class="card">
   <div class="rank"><div class="big">${i + 1}<span style="font-size:28px">${ord(i + 1)}</span></div><div><b>of ${rows.length} in the ${esc(NEXT.squads[S.ck.sq])} squad</b><div class="small mut">After game ${n} · ${i < cashN ? "inside" : "outside"} the top ${cashN} (about 1 in 5 cash, rule 10)</div></div></div>
   <div class="games">${[0, 1, 2, 3].map(g => `<div class="g${g === n ? " now" : ""}"><small>G${g + 1}</small><b>${g < n ? me.gs[g] : "–"}</b></div>`).join("")}<div class="g tot"><small>Total</small><b>${me.tot}</b></div></div>
-  <div class="small mut">Scratch ${me.gs.reduce((s, x) => s + x, 0)} + handicap ${me.b.hc * n}${me.b.bo ? " + bonus " + me.b.bo * n : ""}. Lanes ${S.ck.pair}. ${n < 4 ? "Game " + (n + 1) + " is being bowled." : "All 4 games in."}</div>
+  <div class="small mut">${me.b.avg == null ? "No Tour average yet, so no handicap is added. " : ""}Scratch ${me.gs.reduce((s, x) => s + x, 0)} + handicap ${me.b.hc * n}${me.b.bo ? " + bonus " + me.b.bo * n : ""}. Lanes ${S.ck.pair}. ${n < 4 ? "Game " + (n + 1) + " is being bowled." : "All 4 games in."}</div>
   ${n < 4 ? `<div style="margin-top:12px"><button class="btn ghost wide" type="button" data-nextgame>Demo: rovers enter game ${n + 1}</button></div>` : ""}</div></div>
   <div><div class="card lb"><h3 style="margin-top:0">Squad leaders</h3>
   ${lb.map((r, k) => `${k === cashN ? '<div class="cut">Cash line</div>' : ""}<div class="row${r.b.me ? " me" : ""}"><div class="d">${k + 1}</div><div class="m"><b>${esc(r.b.n)}${r.b.me ? " (you)" : ""}</b><span>${r.gs.join(" · ")}</span></div><div class="r">${r.tot}</div></div>`).join("")}
@@ -500,7 +720,7 @@ function meView() {
   const m = who(), c = cashes(m.n), wins = c.filter(x => x.place === "1").length, won = c.reduce((s, x) => s + (+x.prize || 0), 0), best = Math.max(0, ...c.map(x => +x.series || 0)), bi = D.boy.findIndex(x => x[0] === m.n);
   return header("My Tour", "Member profile") + `<main><div class="cols"><div>
   <div class="me-hd">${avatar(m.n)}<div><h2>${esc(m.n)}</h2><p>${wins ? wins + "-time champion · " : ""}${P(m.n).nick ? "“" + esc(P(m.n).nick) + "” · " : ""}Member # given at the desk</p></div></div>
-  <div class="tiles four"><div class="tile"><b>${m.avg}</b><span>Tour average</span></div><div class="tile"><b>${m.hc}</b><span>Handicap a game</span></div><div class="tile"><b>${m.bo}</b><span>Bonus pins</span></div><div class="tile"><b>${bi >= 0 ? "#" + (bi + 1) : "–"}</b><span>2026 BOTY${bi >= 0 ? " · " + D.boy[bi][1] + " pts" : ""}</span></div></div>
+  <div class="tiles four"><div class="tile"><b>${m.avg ?? "–"}</b><span>Tour average${m.avg == null ? " · not set yet" : ""}</span></div><div class="tile"><b>${m.hc ?? "–"}</b><span>Handicap a game</span></div><div class="tile"><b>${m.bo}</b><span>Bonus pins</span></div><div class="tile"><b>${bi >= 0 ? "#" + (bi + 1) : "–"}</b><span>2026 BOTY${bi >= 0 ? " · " + D.boy[bi][1] + " pts" : ""}</span></div></div>
   <p class="small mut" style="margin-top:-4px">Handicap is ${SET.pct}% of ${SET.base} minus your average. Bonus pins: one for every 3 entries without a cash, up to 5 (rule 14). BOTY as of Aug 4, 2026.</p>
   <button class="btn wide" type="button" data-tab="settings" style="margin-bottom:14px">Profile & settings</button>
   <div class="card"><h3 style="margin-top:0">This is a mockup</h3><p class="small mut" style="margin-top:0">Real: members, averages, bonus pins, every cash and prize from the Tour's payout sheets (Aug 2025 to Nov 2026), BOTY, pots, the Dec 6 and Dec 13 schedule, fees and the handicap rule. Demo: check-in, lanes and live scores.</p><button class="btn ghost wide" type="button" data-signout>Sign out (try another bowler)</button></div>
@@ -549,7 +769,7 @@ function signin() {
   const q = S.q.trim().toLowerCase(), hits = q.length > 1 ? MEMBERS.filter(x => x.n.toLowerCase().includes(q)).slice(0, 6) : [];
   return `<div class="signin"><div class="si"><div class="logo">9</div><h2>9-Tap Tour</h2><p>Check in from your phone, follow your scores live and see all your results. Start by finding your name.</p>
   <input class="in" id="q" type="search" placeholder="Your name" autocomplete="off" value="${esc(S.q)}" aria-label="Your name">
-  ${hits.length ? `<div class="sug">${hits.map(x => `<button type="button" data-pick="${esc(x.n)}">${esc(x.n)}<span>Avg ${x.avg}</span></button>`).join("")}</div>` : q.length > 1 ? `<p>No member by that name. New to the Tour? Join at the desk or on the website.</p>` : `<p class="small">Try "Stephanie", "Johnny Seng" or your own name.</p>`}</div></div>`;
+  ${hits.length ? `<div class="sug">${hits.map(x => `<button type="button" data-pick="${esc(x.n)}">${esc(x.n)}<span>${avgTxt(x)}</span></button>`).join("")}</div>` : q.length > 1 ? `<p>No member by that name. New to the Tour? Join at the desk or on the website.</p>` : `<p class="small">Try "Stephanie", "Johnny Seng" or your own name.</p>`}</div></div>`;
 }
 
 const TABS = [["home", "Home", '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'], ["checkin", "Check in", '<rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4M16 2v4M8 13l3 3 5-6"/>'], ["live", "Live", '<circle cx="12" cy="12" r="3"/><path d="M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'], ["results", "Results", '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>'], ["me", "Me", '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>']];
