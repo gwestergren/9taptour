@@ -865,15 +865,13 @@ const sel = (key, opts, val, label) => `<label class="sel"><select data-sel="${k
 function hubLive() {
   if (!S.day) return `<div class="hempty"><b>No tournament today</b>Live standings show here on tournament day as the rovers enter scores. Next one: ${esc(NEXT.date)}, ${esc(NEXT.venue)}.<div style="margin-top:14px"><button class="btn" type="button" data-hub="results">See the last results</button></div></div>`;
   const bowling = S.ck ? S.ck.sq : 0, sqv = S.sqv ?? bowling, mine = !!(S.ck && S.ck.paid), n = Math.min(S.lg ?? S.live, S.live);
-  let h = subTabs("lsub", [["std", "Standings"], ["exp", "Expanded"]]) + `<div class="ctl">${segs("seg", [["all", "Everyone"], ["cash", "Cashing"]].concat(mine && sqv === bowling ? [["near", "Near me"]] : []))}<div class="sels">${sel("sqv", NEXT.squads.map((s, i) => [i, s + " squad"]), sqv, "Squad")}${sqv === bowling ? sel("lg", Array.from({ length: S.live }, (_, i) => [i + 1, "After game " + (i + 1)]), n, "After game") : ""}</div></div>`;
+  let h = subTabs("lsub", [["std", "Standings"], ["exp", "Expanded"]]) + `<div class="ctl">${segs("seg", [["all", "Everyone"], ["cash", "Cashing"]])}<div class="sels">${sel("sqv", NEXT.squads.map((s, i) => [i, s + " squad"]), sqv, "Squad")}${sqv === bowling ? sel("lg", Array.from({ length: S.live }, (_, i) => [i + 1, "After game " + (i + 1)]), n, "After game") : ""}</div></div>`;
   if (sqv !== bowling) return h + `<div class="hempty"><b>The ${esc(NEXT.squads[sqv])} squad hasn't started</b>Scores show here as the rovers enter them. Check-in for it opens at ${openAt(sqv)}.</div>`;
   let rows = live(n).filter(r => mine || !r.b.me).map((r, i) => ({ rk: i + 1, n: r.b.n, b: r.b, gs: r.gs, tot: r.tot, scr: r.gs.reduce((s, x) => s + x, 0) }));
   const cashN = Math.round(rows.length / 5), me = rows.find(r => r.b.me);
   if (mine) h += `<div class="you">${avatar(S.me)}<div class="m"><b>You're ${me.rk}${ord(me.rk)} of ${rows.length}</b>Lanes ${esc(S.ck.pair)} · ${me.rk <= cashN ? "inside" : "outside"} the cash line (top ${cashN})</div><div class="big">${me.tot}</div></div>${S.live < 4 ? `<div style="padding:4px max(16px,env(safe-area-inset-left)) 0"><button class="btn ghost wide" type="button" data-nextgame>Demo: rovers enter game ${S.live + 1}</button></div>` : ""}`;
   else h += `<div class="hnote">You're not bowling in this squad. <button class="more" type="button" data-tab="checkin" style="min-height:0">${S.ck ? "Finish check-in" : "Check in"}</button> to see yourself in the standings.</div>`;
-  if (S.seg === "near" && !me) S.seg = "all";
   if (S.seg === "cash") rows = rows.slice(0, cashN);
-  if (S.seg === "near" && me) rows = rows.slice(Math.max(0, me.rk - 5), me.rk + 4);
   const G = [0, 1, 2, 3].map(g => ({ k: "g" + g, l: "G" + (g + 1), t: "game " + (g + 1), v: r => g < n ? r.gs[g] : null, f: r => g < n ? r.gs[g] : "–", c: r => g < n ? (r.gs[g] >= 250 ? "tot" : "") : "mu" }));
   const TOT = { k: "tot", l: "TOT", t: "total", v: r => r.tot, f: r => r.tot, c: () => "tot" };
   const cols = S.lsub === "std" ? G.concat([TOT]) : [TOT, { k: "scr", l: "SCR", t: "scratch", v: r => r.scr, f: r => r.scr }, { k: "hc", l: "HDCP", t: "handicap", v: r => r.b.hc * n, f: r => r.b.hc * n }, { k: "bo", l: "BON", t: "bonus pins", v: r => r.b.bo * n, f: r => r.b.bo * n }, { k: "avg", l: "AVG", t: "average", v: r => r.b.avg, f: r => r.b.avg ?? "–" }, { k: "pm", l: "+/−", t: "pins over average", v: r => r.scr - (r.b.avg ?? 0) * n, f: r => { const x = r.scr - (r.b.avg ?? 0) * n; return (x > 0 ? "+" : "") + x; } }, { k: "hi", l: "HI", t: "high game", v: r => Math.max(...r.gs), f: r => Math.max(...r.gs) }];
@@ -901,10 +899,8 @@ function hubBoty() {
   const lead = D.boy[0][1], yr = Object.keys(D.PS).filter(d => d.startsWith("2026"));
   let rows = D.boy.map((r, i) => { const c = yr.flatMap(d => D.PS[d].filter(x => x[1] === r[0])); return { rk: i + 1, n: r[0], pts: r[1], back: lead - r[1], ca: c.length, won: c.reduce((s, x) => s + (+x[5] || 0), 0) }; });
   const me = rows.find(r => r.n === S.me);
-  let h = `<div class="ctl">${segs("bseg", [["all", "Everyone"], ["top", "Top 10"]].concat(me ? [["near", "Near me"]] : []))}<div class="sels">${sel("byr", [["2026", "2026 season"]], "2026", "Season")}</div></div><div class="ht"><h2>Bowler of the Year</h2><p>Points as of Aug 4, 2026 · cashes and winnings are the whole 2026 season</p></div>`;
-  if (S.bseg === "near" && !me) S.bseg = "all";
+  let h = `<div class="ctl">${segs("bseg", [["all", "Everyone"], ["top", "Top 10"]])}<div class="sels">${sel("byr", [["2026", "2026 season"]], "2026", "Season")}</div></div><div class="ht"><h2>Bowler of the Year</h2><p>Points as of Aug 4, 2026 · cashes and winnings are the whole 2026 season</p></div>`;
   if (S.bseg === "top") rows = rows.slice(0, 10);
-  if (S.bseg === "near" && me) rows = rows.slice(Math.max(0, me.rk - 5), me.rk + 4);
   return h + table("boty", [{ k: "pts", l: "PTS", t: "points", v: r => r.pts, f: r => r.pts, c: () => "tot" }, { k: "back", l: "BACK", t: "points behind the leader", v: r => r.back, f: r => r.back || "–", d: "asc" }, { k: "ca", l: "CASH", t: "cashes", v: r => r.ca, f: r => r.ca }, { k: "won", l: "WON", t: "money won", v: r => r.won, f: r => r.won ? money(r.won) : "–" }], rows, r => who2(r), { k: "pts", d: "desc", fl: "BOWLER" });
 }
 
